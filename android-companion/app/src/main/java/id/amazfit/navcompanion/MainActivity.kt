@@ -54,6 +54,10 @@ class MainActivity : AppCompatActivity(), LocationListener {
     @Volatile private var activeDestLabel: String = ""
     @Volatile private var currentStepIndex: Int = 0
     @Volatile private var lastRerouteMs: Long = 0L
+    @Volatile private var lastMapRenderMs: Long = 0L
+    @Volatile private var lastMapPos: GeoPoint? = null
+    @Volatile private var lastMapHeading: Double = -999.0
+    @Volatile private var isRenderingMap: Boolean = false
 
     private var routeLine: Polyline? = null
     private var userMarker: Marker? = null
@@ -379,7 +383,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
                     }
                     startNavServiceSafely("Navigasi ke $label")
                 }
-                pushPayload(active = true)
+                pushPayload(active = true, forceMapRender = true)
             } catch (e: Exception) {
                 runOnUiThread {
                     lastNavSummary = "Error routing: ${e.message}"
@@ -414,10 +418,10 @@ class MainActivity : AppCompatActivity(), LocationListener {
         }
         mapView.invalidate()
 
-        pushPayload(active = activeRoute != null)
+        pushPayload(active = activeRoute != null, forceMapRender = firstFix)
     }
 
-    private fun pushPayload(active: Boolean) {
+    private fun pushPayload(active: Boolean, forceMapRender: Boolean = false) {
         val route = activeRoute
         if (!active || route == null || route.steps.isEmpty()) {
             val json = JSONObject().apply {
@@ -430,9 +434,13 @@ class MainActivity : AppCompatActivity(), LocationListener {
                 put("streetName", "")
                 put("nextStreet", "")
                 put("heading", currentHeading)
+                put("mapSeq", NavLocalServer.getMapSeq())
                 put("routePoints", JSONArray())
             }
             NavLocalServer.updatePayload(json.toString())
+            if (forceMapRender || NavLocalServer.getMapSeq() == 0) {
+                maybeRenderMapImage(currentLocation, currentHeading, null, force = true)
+            }
             return
         }
 
@@ -498,13 +506,54 @@ class MainActivity : AppCompatActivity(), LocationListener {
             put("streetName", currentStep.streetName)
             put("nextStreet", nextStep.streetName.ifBlank { "Ikuti rute" })
             put("heading", effectiveHeading)
+            put("mapSeq", NavLocalServer.getMapSeq())
             put("routePoints", miniMapPoints)
         }
         NavLocalServer.updatePayload(json.toString())
 
+        maybeRenderMapImage(currentLocation, effectiveHeading, route.geometry, forceMapRender)
+
         runOnUiThread {
             lastNavSummary = "${nextStep.streetName.ifBlank { maneuver }} • ${distToTurn.toInt()} m"
             updateStatusBar()
+        }
+    }
+
+    private fun maybeRenderMapImage(
+        userPos: GeoPoint,
+        headingDeg: Double,
+        routeGeom: List<GeoPoint>?,
+        force: Boolean
+    ) {
+        if (isRenderingMap) return
+        val now = System.currentTimeMillis()
+        val prevPos = lastMapPos
+        val moved = prevPos == null || userPos.distanceToAsDouble(prevPos) >= 15.0
+        val rawDiff = kotlin.math.abs(headingDeg - lastMapHeading) % 360.0
+        val headingDiff = if (rawDiff > 180.0) 360.0 - rawDiff else rawDiff
+        val rotated = lastMapHeading < -100.0 || headingDiff >= 20.0
+        val elapsed = now - lastMapRenderMs
+
+        if (!force && (!moved && !rotated || elapsed < 3000L)) {
+            return
+        }
+
+        isRenderingMap = true
+        lastMapRenderMs = now
+        lastMapPos = GeoPoint(userPos.latitude, userPos.longitude)
+        lastMapHeading = headingDeg
+
+        thread(isDaemon = true, name = "NavMapRender") {
+            try {
+                val png = NavMapRenderer.renderMapPng(userPos, headingDeg, routeGeom)
+                if (png != null && png.isNotEmpty()) {
+                    NavLocalServer.updateMapPng(png)
+                    // Refresh JSON payload with updated mapSeq without re-triggering render
+                    pushPayload(active = activeRoute != null, forceMapRender = false)
+                }
+            } finally {
+                isRenderingMap = false
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 import { BasePage } from '@zeppos/zml/base-page'
 import { createWidget, widget, align, prop } from '@zos/ui'
+import { rmSync } from '@zos/fs'
 import {
   setPageBrightTime,
   resetPageBrightTime,
@@ -7,19 +8,6 @@ import {
   resetDropWristScreenOff
 } from '@zos/display'
 import { Vibrator } from '@zos/sensor'
-
-const MANEUVER_ARROWS = {
-  straight: '↑',
-  'turn-left': '↰',
-  'turn-right': '↱',
-  'sharp-left': '↙',
-  'sharp-right': '↘',
-  'slight-left': '↖',
-  'slight-right': '↗',
-  uturn: '↶',
-  roundabout: '⟲',
-  arrive: '⚑'
-}
 
 function formatDistance(meters) {
   if (meters === null || meters === undefined || isNaN(meters)) return '--'
@@ -42,6 +30,97 @@ function formatEta(seconds) {
   return mins + ' mnt'
 }
 
+function drawManeuverIcon(canvas, maneuver) {
+  if (!canvas) return
+  canvas.clear({ x: 0, y: 0, w: 72, h: 72 })
+
+  const GREEN = 0x00ff88
+  const YELLOW = 0xffc107
+  canvas.setPaint({ color: GREEN, line_width: 7 })
+
+  if (maneuver === 'idle') {
+    canvas.drawCircle({ center_x: 36, center_y: 36, radius: 10, color: 0x00e5ff })
+    return
+  }
+
+  if (maneuver === 'arrive') {
+    // Flag pole + green flag
+    canvas.setPaint({ color: YELLOW, line_width: 6 })
+    canvas.drawLine({ x1: 22, y1: 14, x2: 22, y2: 60, color: YELLOW })
+    canvas.drawRect({ x1: 24, y1: 14, x2: 56, y2: 36, color: GREEN })
+    return
+  }
+
+  if (maneuver === 'turn-left') {
+    canvas.drawLine({ x1: 48, y1: 58, x2: 48, y2: 30, color: GREEN })
+    canvas.drawLine({ x1: 48, y1: 30, x2: 18, y2: 30, color: GREEN })
+    canvas.drawLine({ x1: 18, y1: 30, x2: 30, y2: 18, color: GREEN })
+    canvas.drawLine({ x1: 18, y1: 30, x2: 30, y2: 42, color: GREEN })
+    return
+  }
+
+  if (maneuver === 'turn-right') {
+    canvas.drawLine({ x1: 24, y1: 58, x2: 24, y2: 30, color: GREEN })
+    canvas.drawLine({ x1: 24, y1: 30, x2: 54, y2: 30, color: GREEN })
+    canvas.drawLine({ x1: 54, y1: 30, x2: 42, y2: 18, color: GREEN })
+    canvas.drawLine({ x1: 54, y1: 30, x2: 42, y2: 42, color: GREEN })
+    return
+  }
+
+  if (maneuver === 'slight-left') {
+    canvas.drawLine({ x1: 44, y1: 58, x2: 44, y2: 38, color: GREEN })
+    canvas.drawLine({ x1: 44, y1: 38, x2: 22, y2: 16, color: GREEN })
+    canvas.drawLine({ x1: 22, y1: 16, x2: 38, y2: 16, color: GREEN })
+    canvas.drawLine({ x1: 22, y1: 16, x2: 22, y2: 32, color: GREEN })
+    return
+  }
+
+  if (maneuver === 'slight-right') {
+    canvas.drawLine({ x1: 28, y1: 58, x2: 28, y2: 38, color: GREEN })
+    canvas.drawLine({ x1: 28, y1: 38, x2: 50, y2: 16, color: GREEN })
+    canvas.drawLine({ x1: 50, y1: 16, x2: 34, y2: 16, color: GREEN })
+    canvas.drawLine({ x1: 50, y1: 16, x2: 50, y2: 32, color: GREEN })
+    return
+  }
+
+  if (maneuver === 'sharp-left') {
+    canvas.drawLine({ x1: 48, y1: 58, x2: 48, y2: 20, color: GREEN })
+    canvas.drawLine({ x1: 48, y1: 20, x2: 18, y2: 48, color: GREEN })
+    canvas.drawLine({ x1: 18, y1: 48, x2: 18, y2: 32, color: GREEN })
+    canvas.drawLine({ x1: 18, y1: 48, x2: 34, y2: 48, color: GREEN })
+    return
+  }
+
+  if (maneuver === 'sharp-right') {
+    canvas.drawLine({ x1: 24, y1: 58, x2: 24, y2: 20, color: GREEN })
+    canvas.drawLine({ x1: 24, y1: 20, x2: 54, y2: 48, color: GREEN })
+    canvas.drawLine({ x1: 54, y1: 48, x2: 54, y2: 32, color: GREEN })
+    canvas.drawLine({ x1: 54, y1: 48, x2: 38, y2: 48, color: GREEN })
+    return
+  }
+
+  if (maneuver === 'uturn') {
+    canvas.drawLine({ x1: 50, y1: 58, x2: 50, y2: 22, color: GREEN })
+    canvas.drawLine({ x1: 50, y1: 22, x2: 22, y2: 22, color: GREEN })
+    canvas.drawLine({ x1: 22, y1: 22, x2: 22, y2: 52, color: GREEN })
+    canvas.drawLine({ x1: 22, y1: 52, x2: 12, y2: 40, color: GREEN })
+    canvas.drawLine({ x1: 22, y1: 52, x2: 32, y2: 40, color: GREEN })
+    return
+  }
+
+  if (maneuver === 'roundabout') {
+    canvas.strokeCircle({ center_x: 36, center_y: 34, radius: 16, color: GREEN })
+    canvas.drawLine({ x1: 36, y1: 50, x2: 36, y2: 64, color: GREEN })
+    canvas.drawLine({ x1: 36, y1: 18, x2: 36, y2: 8, color: GREEN })
+    return
+  }
+
+  // Default: straight up arrow
+  canvas.drawLine({ x1: 36, y1: 60, x2: 36, y2: 14, color: GREEN })
+  canvas.drawLine({ x1: 36, y1: 14, x2: 20, y2: 30, color: GREEN })
+  canvas.drawLine({ x1: 36, y1: 14, x2: 52, y2: 30, color: GREEN })
+}
+
 Page(
   BasePage({
     state: {
@@ -50,6 +129,9 @@ Page(
       destroyed: false,
       vibrator: null,
       lastAlertKey: '',
+      lastManeuver: '',
+      mapSeq: 0,
+      mapImgPath: '',
       widgets: {}
     },
 
@@ -77,17 +159,14 @@ Page(
         color: 0x0b0f14
       })
 
-      this.state.widgets.arrow = createWidget(widget.TEXT, {
-        x: 70,
-        y: 34,
-        w: 90,
-        h: 72,
-        color: 0x00ff88,
-        text_size: 56,
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: '↑'
+      // Crisp vector maneuver arrow canvas (never renders missing-font tofu boxes!)
+      this.state.widgets.arrowCanvas = createWidget(widget.CANVAS, {
+        x: 78,
+        y: 30,
+        w: 72,
+        h: 72
       })
+      drawManeuverIcon(this.state.widgets.arrowCanvas, 'straight')
 
       this.state.widgets.distTurn = createWidget(widget.TEXT, {
         x: 164,
@@ -113,12 +192,13 @@ Page(
         text: 'Buka aplikasi Android di HP'
       })
 
+      // Map box background + fallback vector canvas underneath real map IMG
       this.state.widgets.mapBg = createWidget(widget.FILL_RECT, {
         x: 80,
         y: 146,
         w: 320,
         h: 200,
-        radius: 20,
+        radius: 16,
         color: 0x131b24
       })
 
@@ -128,6 +208,9 @@ Page(
         w: 320,
         h: 200
       })
+
+      // Real OSM map IMG widget will be created lazily when first map TGA arrives
+      this.state.widgets.mapImg = null
 
       this.state.widgets.eta = createWidget(widget.TEXT, {
         x: 60,
@@ -174,11 +257,56 @@ Page(
         text_size: 18,
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
-        text: 'Menghubungkan ZML...'
+        text: 'Menghubungkan...'
       })
 
       this.drawMiniMap([])
       this.scheduleNextPoll(300)
+    },
+
+    onReceivedFile(file) {
+      if (!file) return
+      file.on('change', (event) => {
+        if (this.state.destroyed) return
+        const readyState = event && event.data ? event.data.readyState : ''
+        if (readyState === 'transferred' && file.filePath) {
+          const params = file.params || {}
+          if (params.type === 'map') {
+            const newSeq = parseInt(params.seq || '0', 10) || this.state.mapSeq + 1
+            this.state.mapSeq = newSeq
+            this.showMapImage(file.filePath)
+          }
+        }
+      })
+    },
+
+    showMapImage(filePath) {
+      const prevPath = this.state.mapImgPath
+      this.state.mapImgPath = filePath
+
+      if (this.state.widgets.mapImg) {
+        this.state.widgets.mapImg.setProperty(prop.MORE, {
+          x: 80,
+          y: 146,
+          w: 320,
+          h: 200,
+          src: filePath
+        })
+      } else {
+        this.state.widgets.mapImg = createWidget(widget.IMG, {
+          x: 80,
+          y: 146,
+          w: 320,
+          h: 200,
+          src: filePath
+        })
+      }
+
+      if (prevPath && prevPath !== filePath) {
+        try {
+          rmSync({ path: prevPath })
+        } catch (e) {}
+      }
     },
 
     scheduleNextPoll(delayMs) {
@@ -193,7 +321,10 @@ Page(
 
     fetchNav() {
       if (this.state.destroyed) return
-      this.request({ method: 'GET_NAV' }, { timeout: 5000 })
+      this.request(
+        { method: 'GET_NAV', mapSeq: this.state.mapSeq },
+        { timeout: 5000 }
+      )
         .then((res) => {
           if (this.state.destroyed) return
           if (res && res.ok && res.data) {
@@ -224,26 +355,34 @@ Page(
       const w = this.state.widgets
 
       if (!nav.active) {
-        w.arrow.setProperty(prop.TEXT, '•')
+        if (this.state.lastManeuver !== 'idle') {
+          this.state.lastManeuver = 'idle'
+          drawManeuverIcon(w.arrowCanvas, 'idle')
+        }
         w.distTurn.setProperty(prop.TEXT, 'Siap')
         w.street.setProperty(prop.TEXT, 'Pilih tujuan di aplikasi HP')
         w.eta.setProperty(prop.TEXT, '--')
         w.totalDist.setProperty(prop.TEXT, '--')
         w.speed.setProperty(prop.TEXT, (nav.speedKmh || 0) + ' km/j')
         w.status.setProperty(prop.TEXT, 'Terhubung • Menunggu rute')
-        this.drawMiniMap([])
+        if (!this.state.widgets.mapImg) {
+          this.drawMiniMap([])
+        }
         return
       }
 
-      // Periodically refresh screen-awake timer during active navigation
       this.state.keepAwakeTicks++
       if (this.state.keepAwakeTicks >= 40) {
         this.state.keepAwakeTicks = 0
         this.keepScreenAwake()
       }
 
-      const arrow = MANEUVER_ARROWS[nav.maneuver] || '↑'
-      w.arrow.setProperty(prop.TEXT, arrow)
+      const maneuver = nav.maneuver || 'straight'
+      if (this.state.lastManeuver !== maneuver) {
+        this.state.lastManeuver = maneuver
+        drawManeuverIcon(w.arrowCanvas, maneuver)
+      }
+
       w.distTurn.setProperty(prop.TEXT, formatDistance(nav.distanceToTurn))
       w.street.setProperty(
         prop.TEXT,
@@ -255,9 +394,14 @@ Page(
         prop.TEXT,
         Math.round(nav.speedKmh || 0) + ' km/j'
       )
-      w.status.setProperty(prop.TEXT, 'Navigasi Aktif')
+      w.status.setProperty(
+        prop.TEXT,
+        this.state.widgets.mapImg ? 'Peta OSM Aktif' : 'Memuat peta OSM...'
+      )
 
-      this.drawMiniMap(nav.routePoints || [])
+      if (!this.state.widgets.mapImg) {
+        this.drawMiniMap(nav.routePoints || [])
+      }
       this.checkVibrationAlert(nav)
     },
 
@@ -272,7 +416,6 @@ Page(
 
       canvas.clear({ x: 0, y: 0, w: W, h: H })
 
-      // Explicitly reset line_width so route stroke doesn't bleed into circles
       canvas.setPaint({ color: 0x1f2d3d, line_width: 2 })
       canvas.strokeCircle({
         center_x: cx,
@@ -345,6 +488,12 @@ Page(
       if (this.state.pollTimer) {
         clearTimeout(this.state.pollTimer)
         this.state.pollTimer = null
+      }
+      if (this.state.mapImgPath) {
+        try {
+          rmSync({ path: this.state.mapImgPath })
+        } catch (e) {}
+        this.state.mapImgPath = ''
       }
       if (this.state.vibrator) {
         try {
