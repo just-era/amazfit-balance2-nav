@@ -7,9 +7,11 @@ import android.graphics.Color
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -24,6 +26,7 @@ import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
@@ -39,7 +42,8 @@ class MainActivity : AppCompatActivity(), LocationListener {
     private lateinit var locationManager: LocationManager
 
     private val navServer = NavLocalServer(8765)
-    private var currentLocation: GeoPoint = GeoPoint(-6.200000, 106.816666) // Default Jakarta
+    private var currentLocation: GeoPoint = GeoPoint(-6.200000, 106.816666)
+    private var hasLocationFix: Boolean = false
     private var currentHeading: Double = 0.0
     private var currentSpeedKmh: Int = 0
     private var activeRoute: RouteResult? = null
@@ -47,6 +51,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
 
     private var routeLine: Polyline? = null
     private var userMarker: Marker? = null
+    private var destMarker: Marker? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,8 +80,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
 
         etSearch.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                val q = etSearch.text.toString().trim()
-                if (q.isNotEmpty()) searchAndRoute(q)
+                triggerSearch()
                 true
             } else {
                 false
@@ -84,19 +88,41 @@ class MainActivity : AppCompatActivity(), LocationListener {
         }
 
         findViewById<Button>(R.id.btnSearch).setOnClickListener {
-            val q = etSearch.text.toString().trim()
-            if (q.isNotEmpty()) {
-                searchAndRoute(q)
+            triggerSearch()
+        }
+
+        findViewById<Button>(R.id.btnMyLocation).setOnClickListener {
+            requestLocationAndStart()
+            mapView.controller.animateTo(currentLocation)
+            mapView.controller.setZoom(17.0)
+            if (!hasLocationFix) {
+                Toast.makeText(this, "Menunggu sinyal GPS/Jaringan...", Toast.LENGTH_SHORT).show()
             }
         }
 
         findViewById<Button>(R.id.btnStop).setOnClickListener {
             activeRoute = null
             routeLine?.let { mapView.overlays.remove(it) }
+            destMarker?.let { mapView.overlays.remove(it) }
             mapView.invalidate()
             pushPayload(active = false)
             tvStatus.text = "Navigasi dihentikan • Server siap"
         }
+    }
+
+    private fun triggerSearch() {
+        hideKeyboard()
+        val q = etSearch.text.toString().trim()
+        if (q.isEmpty()) {
+            Toast.makeText(this, "Ketik nama tujuan terlebih dahulu", Toast.LENGTH_SHORT).show()
+            return
+        }
+        searchAndRoute(q)
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        currentFocus?.let { imm.hideSoftInputFromWindow(it.windowToken, 0) }
     }
 
     private fun setupMap() {
@@ -112,7 +138,6 @@ class MainActivity : AppCompatActivity(), LocationListener {
         }
         mapView.overlays.add(userMarker)
 
-        // Long press on map to route directly to tapped point
         val eventsOverlay = MapEventsOverlay(object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean = false
             override fun longPressHelper(p: GeoPoint?): Boolean {
@@ -124,11 +149,14 @@ class MainActivity : AppCompatActivity(), LocationListener {
     }
 
     private fun requestLocationAndStart() {
-        val granted = ActivityCompat.checkSelfPermission(
+        val fineGranted = ActivityCompat.checkSelfPermission(
             this, Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ActivityCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
 
-        if (!granted) {
+        if (!fineGranted && !coarseGranted) {
             ActivityCompat.requestPermissions(
                 this,
                 arrayOf(
@@ -138,16 +166,47 @@ class MainActivity : AppCompatActivity(), LocationListener {
                 1001
             )
         } else {
-            startGps()
+            startLocationUpdates()
         }
     }
 
     @SuppressLint("MissingPermission")
-    private fun startGps() {
+    private fun startLocationUpdates() {
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
-        locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 2f, this)
-        locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let {
-            onLocationChanged(it)
+
+        val providers = mutableListOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            providers.add(0, LocationManager.FUSED_PROVIDER)
+        }
+
+        var bestLast: Location? = null
+        var anyEnabled = false
+
+        for (provider in providers) {
+            try {
+                if (locationManager.isProviderEnabled(provider)) {
+                    anyEnabled = true
+                    locationManager.requestLocationUpdates(provider, 1000L, 2f, this)
+                }
+                val last = locationManager.getLastKnownLocation(provider)
+                if (last != null && (bestLast == null || last.time > bestLast.time)) {
+                    bestLast = last
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        if (bestLast != null) {
+            onLocationChanged(bestLast)
+        } else if (!anyEnabled) {
+            tvStatus.text = "Aktifkan GPS/Lokasi di pengaturan HP Anda"
+            Toast.makeText(this, "GPS/Lokasi HP dalam keadaan mati", Toast.LENGTH_LONG).show()
+        } else {
+            tvStatus.text = "Mencari sinyal lokasi... (atau tekan lama peta)"
         }
     }
 
@@ -157,23 +216,33 @@ class MainActivity : AppCompatActivity(), LocationListener {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1001 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            startGps()
+        if (requestCode == 1001 && grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+            startLocationUpdates()
+        } else {
+            tvStatus.text = "Izin lokasi ditolak"
         }
     }
 
     private fun searchAndRoute(query: String) {
         tvStatus.text = "Mencari \"$query\"..."
+        Toast.makeText(this, "Mencari \"$query\"...", Toast.LENGTH_SHORT).show()
         thread {
             try {
-                val found = OsmRouter.searchPlace(query)
+                val bias = if (hasLocationFix) currentLocation else null
+                val found = OsmRouter.searchPlace(query, bias)
                 if (found == null) {
-                    runOnUiThread { tvStatus.text = "Lokasi tidak ditemukan" }
+                    runOnUiThread {
+                        tvStatus.text = "Lokasi \"$query\" tidak ditemukan"
+                        Toast.makeText(this, "Lokasi tidak ditemukan", Toast.LENGTH_SHORT).show()
+                    }
                     return@thread
                 }
                 startRoutingTo(found.first, found.second)
             } catch (e: Exception) {
-                runOnUiThread { tvStatus.text = "Gagal mencari: ${e.message}" }
+                runOnUiThread {
+                    tvStatus.text = "Gagal mencari: ${e.message}"
+                    Toast.makeText(this, "Gagal mencari: ${e.message}", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -184,30 +253,51 @@ class MainActivity : AppCompatActivity(), LocationListener {
             try {
                 val route = OsmRouter.fetchRoute(currentLocation, dest)
                 if (route == null) {
-                    runOnUiThread { tvStatus.text = "Rute tidak ditemukan" }
+                    runOnUiThread {
+                        tvStatus.text = "Rute tidak ditemukan"
+                        Toast.makeText(this, "Rute tidak ditemukan", Toast.LENGTH_SHORT).show()
+                    }
                     return@thread
                 }
                 activeRoute = route
                 currentStepIndex = 0
                 runOnUiThread {
                     routeLine?.let { mapView.overlays.remove(it) }
+                    destMarker?.let { mapView.overlays.remove(it) }
+
                     routeLine = Polyline().apply {
                         setPoints(route.geometry)
                         outlinePaint.color = Color.parseColor("#00E5FF")
                         outlinePaint.strokeWidth = 12f
                     }
+                    destMarker = Marker(mapView).apply {
+                        position = dest
+                        title = label
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    }
                     mapView.overlays.add(routeLine)
+                    mapView.overlays.add(destMarker)
+
+                    if (route.geometry.size >= 2) {
+                        val box = BoundingBox.fromGeoPoints(route.geometry)
+                        mapView.zoomToBoundingBox(box, true, 120)
+                    }
                     mapView.invalidate()
                     Toast.makeText(this, "Rute ke $label siap", Toast.LENGTH_SHORT).show()
                 }
                 pushPayload(active = true)
             } catch (e: Exception) {
-                runOnUiThread { tvStatus.text = "Error routing: ${e.message}" }
+                runOnUiThread {
+                    tvStatus.text = "Error routing: ${e.message}"
+                    Toast.makeText(this, "Error routing: ${e.message}", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
 
     override fun onLocationChanged(location: Location) {
+        val firstFix = !hasLocationFix
+        hasLocationFix = true
         currentLocation = GeoPoint(location.latitude, location.longitude)
         if (location.hasBearing()) {
             currentHeading = location.bearing.toDouble()
@@ -215,7 +305,13 @@ class MainActivity : AppCompatActivity(), LocationListener {
         currentSpeedKmh = if (location.hasSpeed()) (location.speed * 3.6).toInt() else 0
 
         userMarker?.position = currentLocation
-        mapView.controller.animateTo(currentLocation)
+        if (firstFix || activeRoute != null) {
+            mapView.controller.animateTo(currentLocation)
+        }
+        if (firstFix && activeRoute == null) {
+            mapView.controller.setZoom(17.0)
+            tvStatus.text = "Lokasi terdeteksi • Tekan lama peta atau cari tujuan"
+        }
         mapView.invalidate()
 
         pushPayload(active = activeRoute != null)
@@ -240,7 +336,6 @@ class MainActivity : AppCompatActivity(), LocationListener {
             return
         }
 
-        // Advance step if user is within 25m of current step target
         if (currentStepIndex < route.steps.size - 1) {
             val nextTarget = route.steps[currentStepIndex + 1].location
             if (currentLocation.distanceToAsDouble(nextTarget) < 25.0) {
@@ -283,6 +378,16 @@ class MainActivity : AppCompatActivity(), LocationListener {
         runOnUiThread {
             tvStatus.text = "${nextStep.streetName.ifBlank { maneuver }} • ${distToTurn.toInt()} m"
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mapView.onResume()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        mapView.onPause()
     }
 
     override fun onDestroy() {
