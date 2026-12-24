@@ -8,6 +8,9 @@ on:
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -39,3 +42,16 @@ jobs:
           name: amazfit-balance2-nav-apk
           path: android-companion/app/build/outputs/apk/debug/amazfit-balance2-nav.apk
           if-no-files-found: error
+
+      - name: Push APK to builds branch
+        working-directory: .
+        run: |
+          mkdir -p dist
+          cp android-companion/app/build/outputs/apk/debug/amazfit-balance2-nav.apk dist/amazfit-balance2-nav.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan builds
+          git reset
+          git add -f dist/amazfit-balance2-nav.apk
+          git commit -m "Build amazfit-balance2-nav.apk"
+          git push origin HEAD:builds --force
