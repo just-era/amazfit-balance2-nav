@@ -1,6 +1,11 @@
 import { BasePage } from '@zeppos/zml/base-page'
 import { createWidget, widget, align, prop } from '@zos/ui'
-import { setPageBrightTime, pauseDropWristScreenOff } from '@zos/display'
+import {
+  setPageBrightTime,
+  resetPageBrightTime,
+  pauseDropWristScreenOff,
+  resetDropWristScreenOff
+} from '@zos/display'
 import { Vibrator } from '@zos/sensor'
 
 const MANEUVER_ARROWS = {
@@ -41,6 +46,7 @@ Page(
   BasePage({
     state: {
       pollTimer: null,
+      keepAwakeTicks: 0,
       destroyed: false,
       vibrator: null,
       lastAlertKey: '',
@@ -49,13 +55,16 @@ Page(
 
     onInit() {
       this.state.destroyed = false
+      this.keepScreenAwake()
+      try {
+        this.state.vibrator = new Vibrator()
+      } catch (e) {}
+    },
+
+    keepScreenAwake() {
       try {
         setPageBrightTime({ brightTime: 60000 })
         pauseDropWristScreenOff({ duration: 60000 })
-      } catch (e) {}
-
-      try {
-        this.state.vibrator = new Vibrator()
       } catch (e) {}
     },
 
@@ -190,7 +199,7 @@ Page(
           if (res && res.ok && res.data) {
             this.updateUI(res.data)
           } else {
-            const msg = (res && res.error) ? res.error : 'Server HP mati'
+            const msg = res && res.error ? res.error : 'Server HP mati'
             this.state.widgets.status.setProperty(prop.TEXT, msg)
           }
           this.scheduleNextPoll(1000)
@@ -226,6 +235,13 @@ Page(
         return
       }
 
+      // Periodically refresh screen-awake timer during active navigation
+      this.state.keepAwakeTicks++
+      if (this.state.keepAwakeTicks >= 40) {
+        this.state.keepAwakeTicks = 0
+        this.keepScreenAwake()
+      }
+
       const arrow = MANEUVER_ARROWS[nav.maneuver] || '↑'
       w.arrow.setProperty(prop.TEXT, arrow)
       w.distTurn.setProperty(prop.TEXT, formatDistance(nav.distanceToTurn))
@@ -256,6 +272,8 @@ Page(
 
       canvas.clear({ x: 0, y: 0, w: W, h: H })
 
+      // Explicitly reset line_width so route stroke doesn't bleed into circles
+      canvas.setPaint({ color: 0x1f2d3d, line_width: 2 })
       canvas.strokeCircle({
         center_x: cx,
         center_y: cy,
@@ -268,6 +286,7 @@ Page(
         for (let i = 0; i < points.length - 1; i++) {
           const p1 = points[i]
           const p2 = points[i + 1]
+          if (!p1 || !p2 || p1.length < 2 || p2.length < 2) continue
           canvas.drawLine({
             x1: Math.round(cx + p1[0]),
             y1: Math.round(cy + p1[1]),
@@ -278,6 +297,7 @@ Page(
         }
       }
 
+      canvas.setPaint({ color: 0xffffff, line_width: 2 })
       canvas.drawCircle({
         center_x: cx,
         center_y: cy,
@@ -292,6 +312,15 @@ Page(
       })
     },
 
+    vibrateShort() {
+      if (!this.state.vibrator) return
+      try {
+        this.state.vibrator.stop()
+        this.state.vibrator.setMode(27)
+        this.state.vibrator.start()
+      } catch (e) {}
+    },
+
     checkVibrationAlert(nav) {
       if (!this.state.vibrator) return
       const d = nav.distanceToTurn
@@ -299,8 +328,7 @@ Page(
 
       if (d <= 30 && this.state.lastAlertKey !== stepKey + '_30') {
         this.state.lastAlertKey = stepKey + '_30'
-        this.state.vibrator.stop()
-        this.state.vibrator.start()
+        this.vibrateShort()
       } else if (
         d > 30 &&
         d <= 100 &&
@@ -308,8 +336,7 @@ Page(
         this.state.lastAlertKey !== stepKey + '_30'
       ) {
         this.state.lastAlertKey = stepKey + '_100'
-        this.state.vibrator.stop()
-        this.state.vibrator.start()
+        this.vibrateShort()
       }
     },
 
@@ -320,10 +347,13 @@ Page(
         this.state.pollTimer = null
       }
       if (this.state.vibrator) {
-        this.state.vibrator.stop()
+        try {
+          this.state.vibrator.stop()
+        } catch (e) {}
       }
       try {
-        setPageBrightTime({ brightTime: 0 })
+        resetPageBrightTime()
+        resetDropWristScreenOff()
       } catch (e) {}
     }
   })
