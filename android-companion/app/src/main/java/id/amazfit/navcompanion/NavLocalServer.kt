@@ -19,8 +19,10 @@ object NavLocalServer {
     private val lastRequestMs = AtomicLong(0L)
     private val mapSeq = AtomicInteger(0)
     private val currentMapPng = AtomicReference<ByteArray?>(null)
+    @Volatile var onZoomRequested: ((Int) -> Unit)? = null
+
     private val currentJson = AtomicReference(
-        """{"active":false,"maneuver":"straight","distanceToTurn":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"streetName":"","nextStreet":"","heading":0,"mapSeq":0,"routePoints":[]}"""
+        """{"active":false,"maneuver":"straight","distanceToTurn":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"streetName":"","nextStreet":"","vehicle":"Mobil","arrivalTime":"","zoom":16,"heading":0,"mapSeq":0,"routePoints":[]}"""
     )
 
     fun updatePayload(json: String) {
@@ -38,8 +40,6 @@ object NavLocalServer {
         val last = lastRequestMs.get()
         return last > 0L && (System.currentTimeMillis() - last) <= 6000L
     }
-
-    fun isRunning(): Boolean = running.get()
 
     fun start() {
         if (running.getAndSet(true)) return
@@ -65,15 +65,24 @@ object NavLocalServer {
                                 val requestLine = reader.readLine() ?: return@use
                                 val path = requestLine.split(" ").getOrNull(1) ?: "/nav"
 
-                                // Drain remaining HTTP headers until blank line to prevent TCP RST
                                 var line = reader.readLine()
                                 while (line != null && line.isNotEmpty()) {
                                     line = reader.readLine()
                                 }
 
                                 lastRequestMs.set(System.currentTimeMillis())
-                                val out: OutputStream = socket.getOutputStream()
 
+                                // Check optional watch zoom request: /nav?zoom=17
+                                if (path.contains("zoom=")) {
+                                    val zStr = path.substringAfter("zoom=").substringBefore("&")
+                                    zStr.toIntOrNull()?.let { z ->
+                                        if (z in 14..18) {
+                                            onZoomRequested?.invoke(z)
+                                        }
+                                    }
+                                }
+
+                                val out: OutputStream = socket.getOutputStream()
                                 if (path.startsWith("/map.png")) {
                                     val png = currentMapPng.get()
                                     if (png != null) {

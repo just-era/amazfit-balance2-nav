@@ -19,16 +19,17 @@ AppSideService(
     onRequest(req, res) {
       if (req && req.method === 'GET_NAV') {
         const watchMapSeq = typeof req.mapSeq === 'number' ? req.mapSeq : -1
-        this.handleGetNav(res, watchMapSeq)
+        const zoom = typeof req.zoom === 'number' ? req.zoom : 16
+        this.handleGetNav(res, watchMapSeq, zoom)
       } else {
         res(null, { ok: false, error: 'Unknown method' })
       }
     },
 
-    async handleGetNav(res, watchMapSeq) {
+    async handleGetNav(res, watchMapSeq, zoom) {
       try {
         const response = await fetch({
-          url: LOCAL_NAV_URL,
+          url: LOCAL_NAV_URL + '?zoom=' + zoom,
           method: 'GET'
         })
 
@@ -51,10 +52,8 @@ AppSideService(
 
         res(null, { ok: true, data: body })
 
-        // Trigger real OSM map PNG -> TGA transfer when a newer mapSeq is ready
         const serverSeq = typeof body.mapSeq === 'number' ? body.mapSeq : 0
-        if (watchMapSeq < lastSentMapSeq && watchMapSeq === 0) {
-          // Watch restarted and needs the latest map image
+        if (watchMapSeq === 0 && lastSentMapSeq > 0) {
           lastSentMapSeq = -1
         }
         const now = Date.now()
@@ -68,7 +67,7 @@ AppSideService(
         const msg = err && err.message ? err.message : String(err)
         res(null, {
           ok: false,
-          error: 'HP: ' + msg.slice(0, 28)
+          error: 'HP: ' + msg.slice(0, 26)
         })
       }
     },

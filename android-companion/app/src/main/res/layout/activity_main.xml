@@ -1,96 +1,448 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#131B24"
-    android:fitsSystemWindows="true">
+    android:background="#0D1520">
 
+    <!-- FULL-SCREEN INTERACTIVE MAP -->
+    <org.osmdroid.views.MapView
+        android:id="@+id/mapView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- TOP OVERLAY CONTAINER (respects status bar inset) -->
     <LinearLayout
-        android:id="@+id/topBar"
+        android:id="@+id/topOverlay"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:layout_gravity="top"
+        android:orientation="vertical"
         android:paddingHorizontal="12dp"
-        android:paddingVertical="10dp"
-        android:gravity="center_vertical"
-        android:background="#131B24">
+        android:paddingTop="8dp">
 
-        <EditText
-            android:id="@+id/etSearch"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_weight="1"
-            android:hint="Cari tujuan (mis. Monas Jakarta)"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#829AB1"
-            android:background="#1F2D3D"
-            android:paddingHorizontal="12dp"
-            android:imeOptions="actionSearch"
-            android:inputType="text"
-            android:singleLine="true" />
+        <!-- 1. GOOGLE MAPS-STYLE FLOATING SEARCH BAR -->
+        <LinearLayout
+            android:id="@+id/searchCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="8dp">
 
-        <Button
-            android:id="@+id/btnSearch"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginStart="8dp"
-            android:text="Rute" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="12dp">
 
-        <Button
-            android:id="@+id/btnGuide"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="6dp"
-            android:paddingHorizontal="0dp"
-            android:text="?" />
+                <EditText
+                    android:id="@+id/etSearch"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:hint="Cari tujuan di sini..."
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#829AB1"
+                    android:textSize="15sp"
+                    android:background="@android:color/transparent"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/btnClearSearch"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:gravity="center"
+                    android:text="✕"
+                    android:textColor="#9FB3C8"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/btnSearchAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="4dp"
+                    android:paddingHorizontal="14dp"
+                    android:gravity="center"
+                    android:text="Cari"
+                    android:textColor="#0B0F14"
+                    android:textStyle="bold"
+                    android:textSize="13sp"
+                    android:background="@drawable/bg_chip_active" />
+            </LinearLayout>
+
+            <!-- Live Autocomplete Results List -->
+            <ListView
+                android:id="@+id/lvSuggestions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxHeight="260dp"
+                android:divider="#243B53"
+                android:dividerHeight="1dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- 2. ACTIVE NAVIGATION TURN BANNER (shown during live nav) -->
+        <LinearLayout
+            android:id="@+id/navTopBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:padding="14dp"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="10dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvNavArrow"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:gravity="center"
+                android:text="↑"
+                android:textColor="#00FF88"
+                android:textSize="34sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_chip_idle" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="12dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvNavDistance"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="120 m"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvNavInstruction"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Belok kanan ke Jl. Sudirman"
+                    android:textColor="#BCCCDC"
+                    android:textSize="14sp"
+                    android:maxLines="2"
+                    android:ellipsize="end" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnVoiceToggle"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="8dp"
+                android:gravity="center"
+                android:text="🔊"
+                android:textSize="18sp"
+                android:background="@drawable/bg_chip_idle" />
+        </LinearLayout>
     </LinearLayout>
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <org.osmdroid.views.MapView
-            android:id="@+id/mapView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <Button
-            android:id="@+id/btnMyLocation"
-            android:layout_width="wrap_content"
-            android:layout_height="42dp"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="12dp"
-            android:text="Lokasi" />
-    </FrameLayout>
-
+    <!-- RIGHT FLOATING MAP CONTROLS (Theme, My Location, Guide) -->
     <LinearLayout
-        android:id="@+id/bottomBar"
-        android:layout_width="match_parent"
+        android:id="@+id/rightControls"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="10dp"
-        android:gravity="center_vertical"
-        android:background="#131B24">
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="12dp"
+        android:orientation="vertical">
 
         <TextView
-            android:id="@+id/tvStatus"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Mencari lokasi GPS/Jaringan..."
-            android:textColor="#D9E2EC"
-            android:textSize="13sp" />
+            android:id="@+id/btnMapTheme"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:gravity="center"
+            android:text="🌙"
+            android:textSize="18sp"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="6dp" />
 
-        <Button
-            android:id="@+id/btnStop"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginStart="8dp"
-            android:text="Stop" />
+        <TextView
+            android:id="@+id/btnMyLocation"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="🎯"
+            android:textSize="18sp"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="6dp" />
+
+        <TextView
+            android:id="@+id/btnGuide"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="?"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:textSize="18sp"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="6dp" />
     </LinearLayout>
 
-</LinearLayout>
+    <!-- BOTTOM OVERLAY CONTAINER (respects navigation bar inset) -->
+    <LinearLayout
+        android:id="@+id/bottomOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical">
+
+        <!-- A. IDLE STATUS PILL (when no route selected yet) -->
+        <LinearLayout
+            android:id="@+id/idleBottomBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginBottom="10dp"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="12dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="8dp">
+
+            <TextView
+                android:id="@+id/tvIdleStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="⌚ Menunggu Balance 2 • Tekan lama peta atau cari tujuan"
+                android:textColor="#D9E2EC"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- B. GOOGLE MAPS-STYLE ROUTE PREVIEW SHEET (vehicle tabs + alternatives + start) -->
+        <LinearLayout
+            android:id="@+id/routePreviewSheet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:background="@drawable/bg_bottom_sheet"
+            android:elevation="12dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/tvPreviewTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Tujuan"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/btnClosePreview"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:text="✕"
+                    android:textColor="#9FB3C8"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <!-- 4 Vehicle Mode Selector Chips -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/chipCar"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="🚗 Mobil"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_chip_active" />
+
+                <TextView
+                    android:id="@+id/chipMotor"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:gravity="center"
+                    android:text="🏍️ Motor"
+                    android:textColor="#D9E2EC"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_chip_idle" />
+
+                <TextView
+                    android:id="@+id/chipWalk"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:gravity="center"
+                    android:text="🚶 Jalan"
+                    android:textColor="#D9E2EC"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_chip_idle" />
+
+                <TextView
+                    android:id="@+id/chipBus"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:gravity="center"
+                    android:text="🚌 Bus"
+                    android:textColor="#D9E2EC"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_chip_idle" />
+            </LinearLayout>
+
+            <!-- Route Options Row (Avoid Toll + Alternate Route selector) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <CheckBox
+                    android:id="@+id/cbAvoidTolls"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:text="Hindari Tol"
+                    android:textColor="#BCCCDC"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:id="@+id/altRoutesContainer"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="end"
+                    android:orientation="horizontal" />
+            </LinearLayout>
+
+            <!-- Summary: Time + Distance + Arrival -->
+            <TextView
+                android:id="@+id/tvPreviewSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Menghitung rute..."
+                android:textColor="#00E5FF"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvPreviewNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#9FB3C8"
+                android:textSize="12sp"
+                android:text="Siap dikirim ke Amazfit Balance 2" />
+
+            <!-- Action Buttons: Mulai Navigasi + Daftar Belokan -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnStartNav"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_weight="1.4"
+                    android:text="▶ Mulai Navigasi"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnShowSteps"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:text="Langkah" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- C. ACTIVE NAVIGATION BOTTOM BAR -->
+        <LinearLayout
+            android:id="@+id/activeNavBottomBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:background="@drawable/bg_bottom_sheet"
+            android:elevation="12dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvActiveEta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="18 mnt (14.2 km)"
+                        android:textColor="#00E676"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvActiveMeta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Tiba 20:15 • 0 km/j • ⌚ Balance 2"
+                        android:textColor="#9FB3C8"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnStopNav"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:backgroundTint="#E53935"
+                    android:textColor="#FFFFFF"
+                    android:text="Akhiri" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>

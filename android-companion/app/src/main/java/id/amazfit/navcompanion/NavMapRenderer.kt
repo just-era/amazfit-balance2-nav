@@ -15,14 +15,12 @@ import kotlin.math.*
 
 object NavMapRenderer {
 
-    // 360x360 scaled cleanly to 480x480 full-screen on Amazfit Balance 2 (fast BLE + crisp labels)
     private const val WIDTH = 360
     private const val HEIGHT = 360
     private const val TILE_SIZE = 256
-    private const val ZOOM = 16
 
-    // Cache up to 48 OSM tiles in RAM so moving along a route barely hits the network
-    private val tileCache = object : LruCache<String, Bitmap>(48) {}
+    // Separate cache key per theme (dark/light) & zoom
+    private val tileCache = object : LruCache<String, Bitmap>(64) {}
 
     private fun latLonToWorldPx(lat: Double, lon: Double, zoom: Int): Pair<Double, Double> {
         val n = (1 shl zoom).toDouble()
@@ -32,63 +30,76 @@ object NavMapRenderer {
         return x to y
     }
 
-    private fun fetchTile(z: Int, x: Int, y: Int): Bitmap? {
+    private fun fetchTile(z: Int, x: Int, y: Int, darkMode: Boolean): Bitmap? {
         val maxTile = 1 shl z
         if (y < 0 || y >= maxTile) return null
         val wrappedX = ((x % maxTile) + maxTile) % maxTile
-        val key = "$z/$wrappedX/$y"
+        val style = if (darkMode) "dark" else "voyager"
+        val key = "$style/$z/$wrappedX/$y"
 
         synchronized(tileCache) {
             tileCache.get(key)?.let { return it }
         }
 
-        var conn: HttpURLConnection? = null
-        return try {
-            val url = URL("https://tile.openstreetmap.org/$z/$wrappedX/$y.png")
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "AmazfitNavCompanion/1.0 (id.amazfit.navcompanion)")
-                connectTimeout = 5000
-                readTimeout = 5000
-            }
-            if (conn.responseCode in 200..299) {
-                val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                if (bmp != null) {
-                    synchronized(tileCache) {
-                        tileCache.put(key, bmp)
+        // CartoDB Dark Matter (crisp AMOLED night mode) & CartoDB Voyager (clean Google Maps-like day mode)
+        val urls = if (darkMode) {
+            listOf(
+                "https://a.basemaps.cartocdn.com/dark_all/$z/$wrappedX/$y.png",
+                "https://tile.openstreetmap.org/$z/$wrappedX/$y.png"
+            )
+        } else {
+            listOf(
+                "https://a.basemaps.cartocdn.com/rastertiles/voyager/$z/$wrappedX/$y.png",
+                "https://tile.openstreetmap.org/$z/$wrappedX/$y.png"
+            )
+        }
+
+        for (u in urls) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(u).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "AmazfitNavCompanion/2.0 (id.amazfit.navcompanion)")
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                }
+                if (conn.responseCode in 200..299) {
+                    val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                    if (bmp != null) {
+                        synchronized(tileCache) { tileCache.put(key, bmp) }
+                        return bmp
                     }
                 }
-                bmp
-            } else {
-                null
+            } catch (_: Exception) {
+            } finally {
+                conn?.disconnect()
             }
-        } catch (_: Exception) {
-            null
-        } finally {
-            conn?.disconnect()
         }
+        return null
     }
 
     fun renderMapPng(
         userPos: GeoPoint,
         headingDeg: Double,
-        route: List<GeoPoint>?
+        route: List<GeoPoint>?,
+        zoom: Int = 16,
+        darkMode: Boolean = true
     ): ByteArray? {
         return try {
+            val z = zoom.coerceIn(14, 18)
             val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            canvas.drawColor(Color.parseColor("#131B24"))
+            canvas.drawColor(if (darkMode) Color.parseColor("#0D1520") else Color.parseColor("#E8ECEF"))
 
-            // Place user marker slightly below center so more road ahead is visible between HUD pills
+            // Place user marker slightly below center so more road ahead is visible between HUD bars
             val cx = WIDTH / 2f
-            val cy = HEIGHT * 0.60f
-            val (userWorldX, userWorldY) = latLonToWorldPx(userPos.latitude, userPos.longitude, ZOOM)
+            val cy = HEIGHT * 0.58f
+            val (userWorldX, userWorldY) = latLonToWorldPx(userPos.latitude, userPos.longitude, z)
 
             val centerTileX = floor(userWorldX / TILE_SIZE).toInt()
             val centerTileY = floor(userWorldY / TILE_SIZE).toInt()
 
             canvas.save()
-            // Rotate counter-clockwise by heading so forward travel direction points UP
             canvas.rotate(-headingDeg.toFloat(), cx, cy)
 
             val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -96,22 +107,21 @@ object NavMapRenderer {
                 for (dy in -1..1) {
                     val tx = centerTileX + dx
                     val ty = centerTileY + dy
-                    val tile = fetchTile(ZOOM, tx, ty) ?: continue
+                    val tile = fetchTile(z, tx, ty, darkMode) ?: continue
                     val drawX = (tx * TILE_SIZE - userWorldX).toFloat() + cx
                     val drawY = (ty * TILE_SIZE - userWorldY).toFloat() + cy
                     canvas.drawBitmap(tile, drawX, drawY, tilePaint)
                 }
             }
 
-            // Draw active route polyline aligned to OSM roads
             if (!route.isNullOrEmpty() && route.size >= 2) {
                 val path = Path()
                 var started = false
                 for (pt in route) {
-                    val (wx, wy) = latLonToWorldPx(pt.latitude, pt.longitude, ZOOM)
+                    val (wx, wy) = latLonToWorldPx(pt.latitude, pt.longitude, z)
                     val sx = (wx - userWorldX).toFloat() + cx
                     val sy = (wy - userWorldY).toFloat() + cy
-                    if (abs(sx - cx) > 700f || abs(sy - cy) > 700f) {
+                    if (abs(sx - cx) > 750f || abs(sy - cy) > 750f) {
                         if (started) {
                             path.lineTo(sx, sy)
                             started = false
@@ -128,14 +138,14 @@ object NavMapRenderer {
 
                 val casingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    color = Color.parseColor("#0B0F14")
-                    strokeWidth = 12f
+                    color = if (darkMode) Color.parseColor("#004D7A") else Color.parseColor("#0B2545")
+                    strokeWidth = 13f
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                 }
                 val routePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    color = Color.parseColor("#00A8FF")
+                    color = if (darkMode) Color.parseColor("#00E5FF") else Color.parseColor("#1A73E8")
                     strokeWidth = 8f
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
@@ -146,10 +156,10 @@ object NavMapRenderer {
 
             canvas.restore()
 
-            // Draw user position navigation arrow pointing UP
-            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            // Crisp Google Maps-style navigation chevron
+            val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
-                color = Color.parseColor("#99000000")
+                color = if (darkMode) Color.parseColor("#5500E5FF") else Color.parseColor("#441A73E8")
             }
             val markerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
@@ -169,7 +179,7 @@ object NavMapRenderer {
                 lineTo(cx - 12f, cy + 12f)
                 close()
             }
-            canvas.drawCircle(cx, cy, 17f, shadowPaint)
+            canvas.drawCircle(cx, cy, 20f, haloPaint)
             canvas.drawPath(arrow, markerFill)
             canvas.drawPath(arrow, markerStroke)
 
