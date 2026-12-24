@@ -28,21 +28,22 @@ object OsmRouter {
 
     fun searchPlace(query: String, biasLocation: GeoPoint? = null): Pair<GeoPoint, String>? {
         // 1. Try Photon (with location bias so nearby places in Indonesia rank first)
+        var photonConn: HttpURLConnection? = null
         try {
             val encoded = URLEncoder.encode(query, "UTF-8")
             val bias = if (biasLocation != null) {
                 "&lat=${biasLocation.latitude}&lon=${biasLocation.longitude}"
             } else ""
             val url = URL("https://photon.komoot.io/api/?q=$encoded&limit=1$bias")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
+            photonConn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", "AmazfitNavCompanion/1.0 (Android)")
                 setRequestProperty("Accept", "application/json")
                 connectTimeout = 8000
                 readTimeout = 8000
             }
-            if (conn.responseCode in 200..299) {
-                val text = conn.inputStream.bufferedReader().readText()
+            if (photonConn.responseCode in 200..299) {
+                val text = photonConn.inputStream.bufferedReader().use { it.readText() }
                 val root = JSONObject(text)
                 val features = root.getJSONArray("features")
                 if (features.length() > 0) {
@@ -59,6 +60,8 @@ object OsmRouter {
             }
         } catch (_: Exception) {
             // Fall through to Nominatim
+        } finally {
+            photonConn?.disconnect()
         }
 
         // 2. Fallback to Nominatim (OpenStreetMap)
@@ -71,18 +74,22 @@ object OsmRouter {
             connectTimeout = 10000
             readTimeout = 10000
         }
-        val code = conn.responseCode
-        if (code !in 200..299) {
-            throw RuntimeException("Server pencarian HTTP $code")
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw RuntimeException("Server pencarian HTTP $code")
+            }
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            val arr = JSONArray(text)
+            if (arr.length() == 0) return null
+            val first = arr.getJSONObject(0)
+            val lat = first.getString("lat").toDouble()
+            val lon = first.getString("lon").toDouble()
+            val displayName = first.optString("display_name", query).substringBefore(",")
+            return GeoPoint(lat, lon) to displayName
+        } finally {
+            conn.disconnect()
         }
-        val text = conn.inputStream.bufferedReader().readText()
-        val arr = JSONArray(text)
-        if (arr.length() == 0) return null
-        val first = arr.getJSONObject(0)
-        val lat = first.getString("lat").toDouble()
-        val lon = first.getString("lon").toDouble()
-        val displayName = first.optString("display_name", query).substringBefore(",")
-        return GeoPoint(lat, lon) to displayName
     }
 
     fun fetchRoute(start: GeoPoint, end: GeoPoint): RouteResult? {
@@ -96,46 +103,50 @@ object OsmRouter {
             connectTimeout = 12000
             readTimeout = 12000
         }
-        val code = conn.responseCode
-        if (code !in 200..299) {
-            throw RuntimeException("OSRM HTTP $code")
-        }
-        val text = conn.inputStream.bufferedReader().readText()
-        val root = JSONObject(text)
-        if (root.optString("code") != "Ok") return null
-
-        val route = root.getJSONArray("routes").getJSONObject(0)
-        val totalDist = route.getDouble("distance")
-        val totalDur = route.getDouble("duration")
-
-        val coordsJson = route.getJSONObject("geometry").getJSONArray("coordinates")
-        val geometry = ArrayList<GeoPoint>(coordsJson.length())
-        for (i in 0 until coordsJson.length()) {
-            val pt = coordsJson.getJSONArray(i)
-            geometry.add(GeoPoint(pt.getDouble(1), pt.getDouble(0)))
-        }
-
-        val steps = ArrayList<NavStep>()
-        val legs = route.getJSONArray("legs")
-        if (legs.length() > 0) {
-            val stepsJson = legs.getJSONObject(0).getJSONArray("steps")
-            for (i in 0 until stepsJson.length()) {
-                val s = stepsJson.getJSONObject(i)
-                val man = s.getJSONObject("maneuver")
-                val loc = man.getJSONArray("location")
-                steps.add(
-                    NavStep(
-                        maneuverType = man.optString("type", "turn"),
-                        modifier = man.optString("modifier", "straight"),
-                        streetName = s.optString("name", ""),
-                        location = GeoPoint(loc.getDouble(1), loc.getDouble(0)),
-                        distanceMeters = s.optDouble("distance", 0.0),
-                        durationSeconds = s.optDouble("duration", 0.0)
-                    )
-                )
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw RuntimeException("OSRM HTTP $code")
             }
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            val root = JSONObject(text)
+            if (root.optString("code") != "Ok") return null
+
+            val route = root.getJSONArray("routes").getJSONObject(0)
+            val totalDist = route.getDouble("distance")
+            val totalDur = route.getDouble("duration")
+
+            val coordsJson = route.getJSONObject("geometry").getJSONArray("coordinates")
+            val geometry = ArrayList<GeoPoint>(coordsJson.length())
+            for (i in 0 until coordsJson.length()) {
+                val pt = coordsJson.getJSONArray(i)
+                geometry.add(GeoPoint(pt.getDouble(1), pt.getDouble(0)))
+            }
+
+            val steps = ArrayList<NavStep>()
+            val legs = route.getJSONArray("legs")
+            if (legs.length() > 0) {
+                val stepsJson = legs.getJSONObject(0).getJSONArray("steps")
+                for (i in 0 until stepsJson.length()) {
+                    val s = stepsJson.getJSONObject(i)
+                    val man = s.getJSONObject("maneuver")
+                    val loc = man.getJSONArray("location")
+                    steps.add(
+                        NavStep(
+                            maneuverType = man.optString("type", "turn"),
+                            modifier = man.optString("modifier", "straight"),
+                            streetName = s.optString("name", ""),
+                            location = GeoPoint(loc.getDouble(1), loc.getDouble(0)),
+                            distanceMeters = s.optDouble("distance", 0.0),
+                            durationSeconds = s.optDouble("duration", 0.0)
+                        )
+                    )
+                }
+            }
+            return RouteResult(geometry, steps, totalDist, totalDur)
+        } finally {
+            conn.disconnect()
         }
-        return RouteResult(geometry, steps, totalDist, totalDur)
     }
 
     fun mapManeuver(type: String, modifier: String): String {
@@ -153,16 +164,19 @@ object OsmRouter {
         }
     }
 
-    fun projectNearbyRoutePoints(
-        userPos: GeoPoint,
-        headingDeg: Double,
-        route: List<GeoPoint>,
-        metersRadius: Double = 250.0,
-        canvasScalePxPerMeter: Double = 0.45
-    ): JSONArray {
-        val result = JSONArray()
-        if (route.isEmpty()) return result
+    fun bearingDegrees(from: GeoPoint, to: GeoPoint): Double {
+        val lat1 = Math.toRadians(from.latitude)
+        val lat2 = Math.toRadians(to.latitude)
+        val dLon = Math.toRadians(to.longitude - from.longitude)
+        val y = sin(dLon) * cos(lat2)
+        val x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+        return (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
+    }
 
+    /**
+     * Returns (closestVertexIndex, distanceMetersToRoute).
+     */
+    fun findClosestPoint(userPos: GeoPoint, route: List<GeoPoint>): Pair<Int, Double> {
         var closestIdx = 0
         var minD = Double.MAX_VALUE
         for (i in route.indices) {
@@ -172,8 +186,28 @@ object OsmRouter {
                 closestIdx = i
             }
         }
+        return closestIdx to minD
+    }
 
-        val rad = Math.toRadians(-headingDeg)
+    /**
+     * Projects nearby route points into heading-up pixel offsets for the 320x200 Zepp OS canvas.
+     * Downsamples to max 18 points so BLE JSON stays compact.
+     */
+    fun projectNearbyRoutePoints(
+        userPos: GeoPoint,
+        headingDeg: Double,
+        route: List<GeoPoint>,
+        metersRadius: Double = 250.0,
+        canvasScalePxPerMeter: Double = 0.45,
+        maxPoints: Int = 18
+    ): JSONArray {
+        val result = JSONArray()
+        if (route.isEmpty()) return result
+
+        val (closestIdx, _) = findClosestPoint(userPos, route)
+
+        // Positive headingDeg rotates world coordinates into heading-up screen frame
+        val rad = Math.toRadians(headingDeg)
         val cosH = cos(rad)
         val sinH = sin(rad)
         val metersPerDegLat = 111320.0
@@ -181,6 +215,9 @@ object OsmRouter {
 
         var accumulated = 0.0
         var prev = route[closestIdx]
+        var lastPx = Int.MIN_VALUE
+        var lastPy = Int.MIN_VALUE
+
         for (i in closestIdx until route.size) {
             val pt = route[i]
             accumulated += prev.distanceToAsDouble(pt)
@@ -195,11 +232,19 @@ object OsmRouter {
             val px = (rx * canvasScalePxPerMeter).roundToInt().coerceIn(-150, 150)
             val py = (-ry * canvasScalePxPerMeter).roundToInt().coerceIn(-130, 60)
 
-            result.put(JSONArray().apply {
-                put(px)
-                put(py)
-            })
+            val isFirstOrLast = (i == closestIdx || i == route.lastIndex)
+            val movedEnough = lastPx == Int.MIN_VALUE || (abs(px - lastPx) + abs(py - lastPy) >= 6)
 
+            if (isFirstOrLast || movedEnough) {
+                result.put(JSONArray().apply {
+                    put(px)
+                    put(py)
+                })
+                lastPx = px
+                lastPy = py
+            }
+
+            if (result.length() >= maxPoints) break
             if (accumulated > metersRadius && result.length() >= 2) break
         }
         return result
