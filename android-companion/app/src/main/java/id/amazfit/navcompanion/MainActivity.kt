@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.view.ViewCompat
@@ -91,6 +92,10 @@ class MainActivity : AppCompatActivity(), LocationListener {
             triggerSearch()
         }
 
+        findViewById<Button>(R.id.btnGuide).setOnClickListener {
+            showGuideDialog()
+        }
+
         findViewById<Button>(R.id.btnMyLocation).setOnClickListener {
             requestLocationAndStart()
             mapView.controller.animateTo(currentLocation)
@@ -123,6 +128,23 @@ class MainActivity : AppCompatActivity(), LocationListener {
     private fun hideKeyboard() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         currentFocus?.let { imm.hideSoftInputFromWindow(it.windowToken, 0) }
+    }
+
+    private fun showGuideDialog() {
+        val message = """
+            1. Aktifkan GPS / Lokasi dan Bluetooth di HP Anda.
+            2. Pastikan aplikasi Zepp terhubung ke Amazfit Balance 2 dan berjalan di latar belakang (matikan pembatasan baterai untuk Zepp).
+            3. Ketik tujuan di kolom atas lalu tekan "Rute" (atau tekan lama titik di peta).
+            4. Buka aplikasi "Amazfit Nav" di jam Amazfit Balance 2 Anda.
+            5. Jam akan otomatis menampilkan panah belokan, jarak, mini-map, ETA, dan bergetar saat mendekati belokan.
+            6. Tekan "Stop" di HP untuk mengakhiri navigasi.
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("Cara Penggunaan Amazfit Nav")
+            .setMessage(message)
+            .setPositiveButton("Mengerti", null)
+            .show()
     }
 
     private fun setupMap() {
