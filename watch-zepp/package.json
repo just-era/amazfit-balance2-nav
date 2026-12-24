@@ -1,0 +1,13 @@
+{
+  "name": "amazfit-balance2-nav",
+  "version": "1.0.0",
+  "description": "Free OpenStreetMap Turn-by-Turn Navigation for Amazfit Balance 2",
+  "scripts": {
+    "dev": "zeus dev",
+    "preview": "zeus preview",
+    "build": "zeus build"
+  },
+  "dependencies": {
+    "@zeppos/zml": "^0.0.50"
+  }
+}
