@@ -20,16 +20,32 @@ function strToArrayBuffer(str) {
   return buf
 }
 
+var sideTimer = null
+
 AppSideService({
   onInit() {
     console.log('Amazfit Nav Side Service initialized')
-    messaging.peerSocket.addListener('message', function () {
-      fetchAndSend()
-    })
+    try {
+      messaging.peerSocket.addListener('message', function () {
+        fetchAndSend()
+      })
+    } catch (e) {}
+
+    fetchAndSend()
+    if (!sideTimer) {
+      sideTimer = setInterval(function () {
+        fetchAndSend()
+      }, 1500)
+    }
   },
-  onRun() {},
+  onRun() {
+    fetchAndSend()
+  },
   onDestroy() {
-    console.log('Amazfit Nav Side Service destroyed')
+    if (sideTimer) {
+      clearInterval(sideTimer)
+      sideTimer = null
+    }
   }
 })
 
@@ -50,6 +66,8 @@ async function fetchAndSend() {
       active: false,
       error: 'HP: ' + errMsg.slice(0, 32)
     })
-    messaging.peerSocket.send(strToArrayBuffer(errPayload))
+    try {
+      messaging.peerSocket.send(strToArrayBuffer(errPayload))
+    } catch (e2) {}
   }
 }
