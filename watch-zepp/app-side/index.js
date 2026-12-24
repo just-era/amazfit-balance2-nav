@@ -1,5 +1,3 @@
-import { messaging } from '@zos/ble'
-
 const LOCAL_COMPANION_URL = 'http://127.0.0.1:8765/nav'
 
 function strToArrayBuffer(str) {
