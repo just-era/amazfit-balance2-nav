@@ -39,15 +39,21 @@ function formatEta(seconds) {
 
 function bytesToStr(buf, size) {
   var view = new Uint8Array(buf, 0, size || buf.byteLength)
-  var raw = ''
-  for (var i = 0; i < view.length; i++) {
-    raw += String.fromCharCode(view[i])
+  var out = ''
+  var i = 0
+  while (i < view.length) {
+    var c = view[i++]
+    if (c < 0x80) {
+      out += String.fromCharCode(c)
+    } else if (c < 0xe0 && i < view.length) {
+      out += String.fromCharCode(((c & 0x1f) << 6) | (view[i++] & 0x3f))
+    } else if (i + 1 < view.length) {
+      out += String.fromCharCode(
+        ((c & 0x0f) << 12) | ((view[i++] & 0x3f) << 6) | (view[i++] & 0x3f)
+      )
+    }
   }
-  try {
-    return decodeURIComponent(escape(raw))
-  } catch (e) {
-    return raw
-  }
+  return out
 }
 
 Page({
@@ -55,6 +61,7 @@ Page({
     pollTimer: null,
     vibrator: null,
     lastAlertKey: '',
+    pingCount: 0,
     widgets: {}
   },
 
@@ -187,10 +194,7 @@ Page({
         var jsonStr = bytesToStr(data, size)
         var nav = JSON.parse(jsonStr)
         if (nav.error) {
-          self.state.widgets.status.setProperty(
-            prop.TEXT,
-            'HP belum aktif / server mati'
-          )
+          self.state.widgets.status.setProperty(prop.TEXT, nav.error)
         } else {
           self.updateUI(nav)
         }
@@ -207,12 +211,19 @@ Page({
     var pingBuf = new Uint8Array([1]).buffer
 
     this.state.pollTimer = setInterval(function () {
+      self.state.pingCount++
       if (connectStatus()) {
         send(pingBuf, 1)
+        if (self.state.pingCount % 3 === 1) {
+          self.state.widgets.status.setProperty(
+            prop.TEXT,
+            'BLE OK • Menunggu balasan HP'
+          )
+        }
       } else {
         self.state.widgets.status.setProperty(
           prop.TEXT,
-          'Menunggu koneksi Zepp BLE...'
+          'Zepp BLE terputus'
         )
       }
     }, 1000)
