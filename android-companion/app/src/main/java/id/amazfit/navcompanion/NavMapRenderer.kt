@@ -15,13 +15,14 @@ import kotlin.math.*
 
 object NavMapRenderer {
 
-    private const val WIDTH = 320
-    private const val HEIGHT = 200
+    // 360x360 scaled cleanly to 480x480 full-screen on Amazfit Balance 2 (fast BLE + crisp labels)
+    private const val WIDTH = 360
+    private const val HEIGHT = 360
     private const val TILE_SIZE = 256
     private const val ZOOM = 16
 
-    // Cache up to 36 OSM tiles in RAM so moving along a route barely hits the network
-    private val tileCache = object : LruCache<String, Bitmap>(36) {}
+    // Cache up to 48 OSM tiles in RAM so moving along a route barely hits the network
+    private val tileCache = object : LruCache<String, Bitmap>(48) {}
 
     private fun latLonToWorldPx(lat: Double, lon: Double, zoom: Int): Pair<Double, Double> {
         val n = (1 shl zoom).toDouble()
@@ -78,8 +79,9 @@ object NavMapRenderer {
             val canvas = Canvas(bmp)
             canvas.drawColor(Color.parseColor("#131B24"))
 
+            // Place user marker slightly below center so more road ahead is visible between HUD pills
             val cx = WIDTH / 2f
-            val cy = HEIGHT * 0.68f
+            val cy = HEIGHT * 0.60f
             val (userWorldX, userWorldY) = latLonToWorldPx(userPos.latitude, userPos.longitude, ZOOM)
 
             val centerTileX = floor(userWorldX / TILE_SIZE).toInt()
@@ -109,7 +111,7 @@ object NavMapRenderer {
                     val (wx, wy) = latLonToWorldPx(pt.latitude, pt.longitude, ZOOM)
                     val sx = (wx - userWorldX).toFloat() + cx
                     val sy = (wy - userWorldY).toFloat() + cy
-                    if (abs(sx - cx) > 650f || abs(sy - cy) > 650f) {
+                    if (abs(sx - cx) > 700f || abs(sy - cy) > 700f) {
                         if (started) {
                             path.lineTo(sx, sy)
                             started = false
@@ -127,14 +129,14 @@ object NavMapRenderer {
                 val casingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
                     color = Color.parseColor("#0B0F14")
-                    strokeWidth = 11f
+                    strokeWidth = 12f
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                 }
                 val routePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
                     color = Color.parseColor("#00A8FF")
-                    strokeWidth = 7f
+                    strokeWidth = 8f
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                 }
@@ -161,13 +163,13 @@ object NavMapRenderer {
             }
 
             val arrow = Path().apply {
-                moveTo(cx, cy - 15f)
-                lineTo(cx + 11f, cy + 11f)
-                lineTo(cx, cy + 5f)
-                lineTo(cx - 11f, cy + 11f)
+                moveTo(cx, cy - 16f)
+                lineTo(cx + 12f, cy + 12f)
+                lineTo(cx, cy + 6f)
+                lineTo(cx - 12f, cy + 12f)
                 close()
             }
-            canvas.drawCircle(cx, cy, 15f, shadowPaint)
+            canvas.drawCircle(cx, cy, 17f, shadowPaint)
             canvas.drawPath(arrow, markerFill)
             canvas.drawPath(arrow, markerStroke)
 

@@ -32,93 +32,92 @@ function formatEta(seconds) {
 
 function drawManeuverIcon(canvas, maneuver) {
   if (!canvas) return
-  canvas.clear({ x: 0, y: 0, w: 72, h: 72 })
+  canvas.clear({ x: 0, y: 0, w: 56, h: 56 })
 
   const GREEN = 0x00ff88
   const YELLOW = 0xffc107
-  canvas.setPaint({ color: GREEN, line_width: 7 })
+  canvas.setPaint({ color: GREEN, line_width: 6 })
 
   if (maneuver === 'idle') {
-    canvas.drawCircle({ center_x: 36, center_y: 36, radius: 10, color: 0x00e5ff })
+    canvas.drawCircle({ center_x: 28, center_y: 28, radius: 8, color: 0x00e5ff })
     return
   }
 
   if (maneuver === 'arrive') {
-    // Flag pole + green flag
-    canvas.setPaint({ color: YELLOW, line_width: 6 })
-    canvas.drawLine({ x1: 22, y1: 14, x2: 22, y2: 60, color: YELLOW })
-    canvas.drawRect({ x1: 24, y1: 14, x2: 56, y2: 36, color: GREEN })
+    canvas.setPaint({ color: YELLOW, line_width: 5 })
+    canvas.drawLine({ x1: 16, y1: 10, x2: 16, y2: 48, color: YELLOW })
+    canvas.drawRect({ x1: 18, y1: 10, x2: 44, y2: 28, color: GREEN })
     return
   }
 
   if (maneuver === 'turn-left') {
-    canvas.drawLine({ x1: 48, y1: 58, x2: 48, y2: 30, color: GREEN })
-    canvas.drawLine({ x1: 48, y1: 30, x2: 18, y2: 30, color: GREEN })
-    canvas.drawLine({ x1: 18, y1: 30, x2: 30, y2: 18, color: GREEN })
-    canvas.drawLine({ x1: 18, y1: 30, x2: 30, y2: 42, color: GREEN })
+    canvas.drawLine({ x1: 38, y1: 46, x2: 38, y2: 24, color: GREEN })
+    canvas.drawLine({ x1: 38, y1: 24, x2: 12, y2: 24, color: GREEN })
+    canvas.drawLine({ x1: 12, y1: 24, x2: 22, y2: 14, color: GREEN })
+    canvas.drawLine({ x1: 12, y1: 24, x2: 22, y2: 34, color: GREEN })
     return
   }
 
   if (maneuver === 'turn-right') {
-    canvas.drawLine({ x1: 24, y1: 58, x2: 24, y2: 30, color: GREEN })
-    canvas.drawLine({ x1: 24, y1: 30, x2: 54, y2: 30, color: GREEN })
-    canvas.drawLine({ x1: 54, y1: 30, x2: 42, y2: 18, color: GREEN })
-    canvas.drawLine({ x1: 54, y1: 30, x2: 42, y2: 42, color: GREEN })
+    canvas.drawLine({ x1: 18, y1: 46, x2: 18, y2: 24, color: GREEN })
+    canvas.drawLine({ x1: 18, y1: 24, x2: 44, y2: 24, color: GREEN })
+    canvas.drawLine({ x1: 44, y1: 24, x2: 34, y2: 14, color: GREEN })
+    canvas.drawLine({ x1: 44, y1: 24, x2: 34, y2: 34, color: GREEN })
     return
   }
 
   if (maneuver === 'slight-left') {
-    canvas.drawLine({ x1: 44, y1: 58, x2: 44, y2: 38, color: GREEN })
-    canvas.drawLine({ x1: 44, y1: 38, x2: 22, y2: 16, color: GREEN })
-    canvas.drawLine({ x1: 22, y1: 16, x2: 38, y2: 16, color: GREEN })
-    canvas.drawLine({ x1: 22, y1: 16, x2: 22, y2: 32, color: GREEN })
+    canvas.drawLine({ x1: 36, y1: 46, x2: 36, y2: 30, color: GREEN })
+    canvas.drawLine({ x1: 36, y1: 30, x2: 16, y2: 12, color: GREEN })
+    canvas.drawLine({ x1: 16, y1: 12, x2: 30, y2: 12, color: GREEN })
+    canvas.drawLine({ x1: 16, y1: 12, x2: 16, y2: 26, color: GREEN })
     return
   }
 
   if (maneuver === 'slight-right') {
-    canvas.drawLine({ x1: 28, y1: 58, x2: 28, y2: 38, color: GREEN })
-    canvas.drawLine({ x1: 28, y1: 38, x2: 50, y2: 16, color: GREEN })
-    canvas.drawLine({ x1: 50, y1: 16, x2: 34, y2: 16, color: GREEN })
-    canvas.drawLine({ x1: 50, y1: 16, x2: 50, y2: 32, color: GREEN })
+    canvas.drawLine({ x1: 20, y1: 46, x2: 20, y2: 30, color: GREEN })
+    canvas.drawLine({ x1: 20, y1: 30, x2: 40, y2: 12, color: GREEN })
+    canvas.drawLine({ x1: 40, y1: 12, x2: 26, y2: 12, color: GREEN })
+    canvas.drawLine({ x1: 40, y1: 12, x2: 40, y2: 26, color: GREEN })
     return
   }
 
   if (maneuver === 'sharp-left') {
-    canvas.drawLine({ x1: 48, y1: 58, x2: 48, y2: 20, color: GREEN })
-    canvas.drawLine({ x1: 48, y1: 20, x2: 18, y2: 48, color: GREEN })
-    canvas.drawLine({ x1: 18, y1: 48, x2: 18, y2: 32, color: GREEN })
-    canvas.drawLine({ x1: 18, y1: 48, x2: 34, y2: 48, color: GREEN })
+    canvas.drawLine({ x1: 38, y1: 46, x2: 38, y2: 16, color: GREEN })
+    canvas.drawLine({ x1: 38, y1: 16, x2: 14, y2: 38, color: GREEN })
+    canvas.drawLine({ x1: 14, y1: 38, x2: 14, y2: 25, color: GREEN })
+    canvas.drawLine({ x1: 14, y1: 38, x2: 27, y2: 38, color: GREEN })
     return
   }
 
   if (maneuver === 'sharp-right') {
-    canvas.drawLine({ x1: 24, y1: 58, x2: 24, y2: 20, color: GREEN })
-    canvas.drawLine({ x1: 24, y1: 20, x2: 54, y2: 48, color: GREEN })
-    canvas.drawLine({ x1: 54, y1: 48, x2: 54, y2: 32, color: GREEN })
-    canvas.drawLine({ x1: 54, y1: 48, x2: 38, y2: 48, color: GREEN })
+    canvas.drawLine({ x1: 18, y1: 46, x2: 18, y2: 16, color: GREEN })
+    canvas.drawLine({ x1: 18, y1: 16, x2: 42, y2: 38, color: GREEN })
+    canvas.drawLine({ x1: 42, y1: 38, x2: 42, y2: 25, color: GREEN })
+    canvas.drawLine({ x1: 42, y1: 38, x2: 29, y2: 38, color: GREEN })
     return
   }
 
   if (maneuver === 'uturn') {
-    canvas.drawLine({ x1: 50, y1: 58, x2: 50, y2: 22, color: GREEN })
-    canvas.drawLine({ x1: 50, y1: 22, x2: 22, y2: 22, color: GREEN })
-    canvas.drawLine({ x1: 22, y1: 22, x2: 22, y2: 52, color: GREEN })
-    canvas.drawLine({ x1: 22, y1: 52, x2: 12, y2: 40, color: GREEN })
-    canvas.drawLine({ x1: 22, y1: 52, x2: 32, y2: 40, color: GREEN })
+    canvas.drawLine({ x1: 40, y1: 46, x2: 40, y2: 16, color: GREEN })
+    canvas.drawLine({ x1: 40, y1: 16, x2: 16, y2: 16, color: GREEN })
+    canvas.drawLine({ x1: 16, y1: 16, x2: 16, y2: 42, color: GREEN })
+    canvas.drawLine({ x1: 16, y1: 42, x2: 8, y2: 32, color: GREEN })
+    canvas.drawLine({ x1: 16, y1: 42, x2: 24, y2: 32, color: GREEN })
     return
   }
 
   if (maneuver === 'roundabout') {
-    canvas.strokeCircle({ center_x: 36, center_y: 34, radius: 16, color: GREEN })
-    canvas.drawLine({ x1: 36, y1: 50, x2: 36, y2: 64, color: GREEN })
-    canvas.drawLine({ x1: 36, y1: 18, x2: 36, y2: 8, color: GREEN })
+    canvas.strokeCircle({ center_x: 28, center_y: 28, radius: 13, color: GREEN })
+    canvas.drawLine({ x1: 28, y1: 41, x2: 28, y2: 50, color: GREEN })
+    canvas.drawLine({ x1: 28, y1: 15, x2: 28, y2: 6, color: GREEN })
     return
   }
 
-  // Default: straight up arrow
-  canvas.drawLine({ x1: 36, y1: 60, x2: 36, y2: 14, color: GREEN })
-  canvas.drawLine({ x1: 36, y1: 14, x2: 20, y2: 30, color: GREEN })
-  canvas.drawLine({ x1: 36, y1: 14, x2: 52, y2: 30, color: GREEN })
+  // Straight up
+  canvas.drawLine({ x1: 28, y1: 48, x2: 28, y2: 10, color: GREEN })
+  canvas.drawLine({ x1: 28, y1: 10, x2: 14, y2: 24, color: GREEN })
+  canvas.drawLine({ x1: 28, y1: 10, x2: 42, y2: 24, color: GREEN })
 }
 
 Page(
@@ -131,6 +130,7 @@ Page(
       lastAlertKey: '',
       lastManeuver: '',
       mapSeq: 0,
+      hasRealMap: false,
       mapImgPath: '',
       widgets: {}
     },
@@ -151,110 +151,130 @@ Page(
     },
 
     build() {
+      // 1. Base background
       createWidget(widget.FILL_RECT, {
         x: 0,
         y: 0,
         w: 480,
         h: 480,
-        color: 0x0b0f14
+        color: 0x131b24
       })
 
-      // Crisp vector maneuver arrow canvas (never renders missing-font tofu boxes!)
+      // 2. FULL-SCREEN 480x480 OSM map image (created FIRST so HUD pills always float on top!)
+      this.state.widgets.mapImg = createWidget(widget.IMG, {
+        x: 0,
+        y: 0,
+        w: 480,
+        h: 480,
+        auto_scale: true,
+        src: 'map_bg.png'
+      })
+
+      // 3. Fallback full-screen vector mini-map canvas (hidden once real OSM map loads)
+      this.state.widgets.canvas = createWidget(widget.CANVAS, {
+        x: 0,
+        y: 0,
+        w: 480,
+        h: 480
+      })
+
+      // 4. Floating TOP navigation HUD card (overlaid cleanly on top of full-screen map)
+      createWidget(widget.FILL_RECT, {
+        x: 74,
+        y: 22,
+        w: 332,
+        h: 98,
+        radius: 26,
+        color: 0x0b0f14,
+        alpha: 220
+      })
+
       this.state.widgets.arrowCanvas = createWidget(widget.CANVAS, {
-        x: 78,
-        y: 30,
-        w: 72,
-        h: 72
+        x: 94,
+        y: 42,
+        w: 56,
+        h: 56
       })
       drawManeuverIcon(this.state.widgets.arrowCanvas, 'straight')
 
       this.state.widgets.distTurn = createWidget(widget.TEXT, {
-        x: 164,
-        y: 40,
-        w: 240,
-        h: 60,
+        x: 160,
+        y: 28,
+        w: 230,
+        h: 46,
         color: 0xffffff,
-        text_size: 38,
+        text_size: 36,
         align_h: align.LEFT,
         align_v: align.CENTER_V,
         text: 'Siap...'
       })
 
       this.state.widgets.street = createWidget(widget.TEXT, {
-        x: 50,
-        y: 106,
-        w: 380,
+        x: 160,
+        y: 74,
+        w: 230,
         h: 34,
         color: 0x9fb3c8,
-        text_size: 24,
-        align_h: align.CENTER_H,
+        text_size: 22,
+        align_h: align.LEFT,
         align_v: align.CENTER_V,
-        text: 'Buka aplikasi Android di HP'
+        text: 'Buka app Android'
       })
 
-      // Map box background + fallback vector canvas underneath real map IMG
-      this.state.widgets.mapBg = createWidget(widget.FILL_RECT, {
-        x: 80,
-        y: 146,
-        w: 320,
-        h: 200,
-        radius: 16,
-        color: 0x131b24
+      // 5. Floating BOTTOM telemetry HUD card (ETA | Total Dist | Speed)
+      createWidget(widget.FILL_RECT, {
+        x: 70,
+        y: 374,
+        w: 340,
+        h: 64,
+        radius: 26,
+        color: 0x0b0f14,
+        alpha: 220
       })
-
-      this.state.widgets.canvas = createWidget(widget.CANVAS, {
-        x: 80,
-        y: 146,
-        w: 320,
-        h: 200
-      })
-
-      // Real OSM map IMG widget will be created lazily when first map TGA arrives
-      this.state.widgets.mapImg = null
 
       this.state.widgets.eta = createWidget(widget.TEXT, {
-        x: 60,
-        y: 356,
-        w: 120,
+        x: 76,
+        y: 386,
+        w: 108,
         h: 38,
         color: 0x00e5ff,
-        text_size: 26,
+        text_size: 24,
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text: '-- mnt'
       })
 
       this.state.widgets.totalDist = createWidget(widget.TEXT, {
-        x: 180,
-        y: 356,
-        w: 120,
+        x: 186,
+        y: 386,
+        w: 108,
         h: 38,
         color: 0xffffff,
-        text_size: 26,
+        text_size: 24,
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text: '-- km'
       })
 
       this.state.widgets.speed = createWidget(widget.TEXT, {
-        x: 300,
-        y: 356,
-        w: 120,
+        x: 296,
+        y: 386,
+        w: 108,
         h: 38,
         color: 0xffc107,
-        text_size: 26,
+        text_size: 24,
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text: '0 km/j'
       })
 
       this.state.widgets.status = createWidget(widget.TEXT, {
-        x: 70,
-        y: 404,
-        w: 340,
-        h: 28,
-        color: 0x627d98,
-        text_size: 18,
+        x: 110,
+        y: 440,
+        w: 260,
+        h: 24,
+        color: 0x9fb3c8,
+        text_size: 16,
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text: 'Menghubungkan...'
@@ -283,21 +303,19 @@ Page(
     showMapImage(filePath) {
       const prevPath = this.state.mapImgPath
       this.state.mapImgPath = filePath
+      this.state.hasRealMap = true
+
+      if (this.state.widgets.canvas) {
+        this.state.widgets.canvas.setProperty(prop.VISIBLE, false)
+      }
 
       if (this.state.widgets.mapImg) {
         this.state.widgets.mapImg.setProperty(prop.MORE, {
-          x: 80,
-          y: 146,
-          w: 320,
-          h: 200,
-          src: filePath
-        })
-      } else {
-        this.state.widgets.mapImg = createWidget(widget.IMG, {
-          x: 80,
-          y: 146,
-          w: 320,
-          h: 200,
+          x: 0,
+          y: 0,
+          w: 480,
+          h: 480,
+          auto_scale: true,
           src: filePath
         })
       }
@@ -345,7 +363,7 @@ Page(
                 : 'BLE timeout'
           this.state.widgets.status.setProperty(
             prop.TEXT,
-            'Err: ' + String(errStr).slice(0, 28)
+            'Err: ' + String(errStr).slice(0, 26)
           )
           this.scheduleNextPoll(1500)
         })
@@ -360,12 +378,12 @@ Page(
           drawManeuverIcon(w.arrowCanvas, 'idle')
         }
         w.distTurn.setProperty(prop.TEXT, 'Siap')
-        w.street.setProperty(prop.TEXT, 'Pilih tujuan di aplikasi HP')
+        w.street.setProperty(prop.TEXT, 'Pilih tujuan di HP')
         w.eta.setProperty(prop.TEXT, '--')
         w.totalDist.setProperty(prop.TEXT, '--')
         w.speed.setProperty(prop.TEXT, (nav.speedKmh || 0) + ' km/j')
-        w.status.setProperty(prop.TEXT, 'Terhubung • Menunggu rute')
-        if (!this.state.widgets.mapImg) {
+        w.status.setProperty(prop.TEXT, 'Terhubung')
+        if (!this.state.hasRealMap) {
           this.drawMiniMap([])
         }
         return
@@ -396,10 +414,10 @@ Page(
       )
       w.status.setProperty(
         prop.TEXT,
-        this.state.widgets.mapImg ? 'Peta OSM Aktif' : 'Memuat peta OSM...'
+        this.state.hasRealMap ? 'OSM Live' : 'Memuat peta...'
       )
 
-      if (!this.state.widgets.mapImg) {
+      if (!this.state.hasRealMap) {
         this.drawMiniMap(nav.routePoints || [])
       }
       this.checkVibrationAlert(nav)
@@ -409,10 +427,10 @@ Page(
       const canvas = this.state.widgets.canvas
       if (!canvas) return
 
-      const W = 320
-      const H = 200
-      const cx = W / 2
-      const cy = Math.round(H * 0.68)
+      const W = 480
+      const H = 480
+      const cx = 240
+      const cy = 288
 
       canvas.clear({ x: 0, y: 0, w: W, h: H })
 
@@ -420,21 +438,21 @@ Page(
       canvas.strokeCircle({
         center_x: cx,
         center_y: cy,
-        radius: 75,
+        radius: 110,
         color: 0x1f2d3d
       })
 
       if (points && points.length >= 2) {
-        canvas.setPaint({ color: 0x00e5ff, line_width: 6 })
+        canvas.setPaint({ color: 0x00e5ff, line_width: 8 })
         for (let i = 0; i < points.length - 1; i++) {
           const p1 = points[i]
           const p2 = points[i + 1]
           if (!p1 || !p2 || p1.length < 2 || p2.length < 2) continue
           canvas.drawLine({
-            x1: Math.round(cx + p1[0]),
-            y1: Math.round(cy + p1[1]),
-            x2: Math.round(cx + p2[0]),
-            y2: Math.round(cy + p2[1]),
+            x1: Math.round(cx + p1[0] * 1.4),
+            y1: Math.round(cy + p1[1] * 1.4),
+            x2: Math.round(cx + p2[0] * 1.4),
+            y2: Math.round(cy + p2[1] * 1.4),
             color: 0x00e5ff
           })
         }
@@ -444,13 +462,13 @@ Page(
       canvas.drawCircle({
         center_x: cx,
         center_y: cy,
-        radius: 9,
+        radius: 10,
         color: 0x00ff88
       })
       canvas.strokeCircle({
         center_x: cx,
         center_y: cy,
-        radius: 13,
+        radius: 14,
         color: 0xffffff
       })
     },
