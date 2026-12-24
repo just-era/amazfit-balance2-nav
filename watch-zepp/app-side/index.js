@@ -1,11 +1,21 @@
 const LOCAL_COMPANION_URL = 'http://127.0.0.1:8765/nav'
 
 function strToArrayBuffer(str) {
-  var utf8 = unescape(encodeURIComponent(str))
-  var buf = new ArrayBuffer(utf8.length)
+  var bytes = []
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i)
+    if (c < 0x80) {
+      bytes.push(c)
+    } else if (c < 0x800) {
+      bytes.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f))
+    } else {
+      bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f))
+    }
+  }
+  var buf = new ArrayBuffer(bytes.length)
   var view = new Uint8Array(buf)
-  for (var i = 0; i < utf8.length; i++) {
-    view[i] = utf8.charCodeAt(i)
+  for (var j = 0; j < bytes.length; j++) {
+    view[j] = bytes[j]
   }
   return buf
 }
@@ -27,8 +37,7 @@ async function fetchAndSend() {
   try {
     var response = await fetch({
       url: LOCAL_COMPANION_URL,
-      method: 'GET',
-      timeout: 3000
+      method: 'GET'
     })
     var bodyStr =
       typeof response.body === 'string'
@@ -36,9 +45,10 @@ async function fetchAndSend() {
         : JSON.stringify(response.body)
     messaging.peerSocket.send(strToArrayBuffer(bodyStr))
   } catch (err) {
+    var errMsg = err && err.message ? err.message : String(err)
     var errPayload = JSON.stringify({
       active: false,
-      error: 'Companion app unreachable'
+      error: 'HP: ' + errMsg.slice(0, 32)
     })
     messaging.peerSocket.send(strToArrayBuffer(errPayload))
   }
