@@ -9,6 +9,8 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -42,17 +44,29 @@ class MainActivity : AppCompatActivity(), LocationListener {
     private lateinit var tvStatus: TextView
     private lateinit var locationManager: LocationManager
 
-    private val navServer = NavLocalServer(8765)
-    private var currentLocation: GeoPoint = GeoPoint(-6.200000, 106.816666)
-    private var hasLocationFix: Boolean = false
-    private var currentHeading: Double = 0.0
-    private var currentSpeedKmh: Int = 0
-    private var activeRoute: RouteResult? = null
-    private var currentStepIndex: Int = 0
+    @Volatile private var currentLocation: GeoPoint = GeoPoint(-6.200000, 106.816666)
+    @Volatile private var hasLocationFix: Boolean = false
+    @Volatile private var hasValidBearing: Boolean = false
+    @Volatile private var currentHeading: Double = 0.0
+    @Volatile private var currentSpeedKmh: Int = 0
+    @Volatile private var activeRoute: RouteResult? = null
+    @Volatile private var activeDestination: GeoPoint? = null
+    @Volatile private var activeDestLabel: String = ""
+    @Volatile private var currentStepIndex: Int = 0
+    @Volatile private var lastRerouteMs: Long = 0L
 
     private var routeLine: Polyline? = null
     private var userMarker: Marker? = null
     private var destMarker: Marker? = null
+    private var lastNavSummary: String = "Mencari sinyal lokasi..."
+
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val watchStatusTicker = object : Runnable {
+        override fun run() {
+            updateStatusBar()
+            uiHandler.postDelayed(this, 2000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,8 +90,8 @@ class MainActivity : AppCompatActivity(), LocationListener {
         tvStatus = findViewById(R.id.tvStatus)
 
         setupMap()
-        navServer.start()
-        requestLocationAndStart()
+        NavLocalServer.start()
+        requestPermissionsAndStart()
 
         etSearch.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
@@ -97,7 +111,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
         }
 
         findViewById<Button>(R.id.btnMyLocation).setOnClickListener {
-            requestLocationAndStart()
+            requestPermissionsAndStart()
             mapView.controller.animateTo(currentLocation)
             mapView.controller.setZoom(17.0)
             if (!hasLocationFix) {
@@ -107,12 +121,24 @@ class MainActivity : AppCompatActivity(), LocationListener {
 
         findViewById<Button>(R.id.btnStop).setOnClickListener {
             activeRoute = null
+            activeDestination = null
+            activeDestLabel = ""
             routeLine?.let { mapView.overlays.remove(it) }
             destMarker?.let { mapView.overlays.remove(it) }
             mapView.invalidate()
             pushPayload(active = false)
-            tvStatus.text = "Navigasi dihentikan • Server siap"
+            NavForegroundService.stop(this)
+            NavLocalServer.start()
+            lastNavSummary = "Navigasi dihentikan"
+            updateStatusBar()
         }
+
+        uiHandler.post(watchStatusTicker)
+    }
+
+    private fun updateStatusBar() {
+        val watchBadge = if (NavLocalServer.isWatchConnected()) "Jam: Terhubung ✓" else "Jam: Menunggu"
+        tvStatus.text = "$watchBadge • $lastNavSummary"
     }
 
     private fun triggerSearch() {
@@ -136,7 +162,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
             2. Pastikan aplikasi Zepp terhubung ke Amazfit Balance 2 dan berjalan di latar belakang (matikan pembatasan baterai untuk Zepp).
             3. Ketik tujuan di kolom atas lalu tekan "Rute" (atau tekan lama titik di peta).
             4. Buka aplikasi "Amazfit Nav" di jam Amazfit Balance 2 Anda.
-            5. Jam akan otomatis menampilkan panah belokan, jarak, mini-map, ETA, dan bergetar saat mendekati belokan.
+            5. Status bawah di HP akan berubah menjadi "Jam: Terhubung ✓" saat jam berhasil membaca data.
             6. Tekan "Stop" di HP untuk mengakhiri navigasi.
         """.trimIndent()
 
@@ -170,7 +196,8 @@ class MainActivity : AppCompatActivity(), LocationListener {
         mapView.overlays.add(eventsOverlay)
     }
 
-    private fun requestLocationAndStart() {
+    private fun requestPermissionsAndStart() {
+        val needed = mutableListOf<String>()
         val fineGranted = ActivityCompat.checkSelfPermission(
             this, Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
@@ -179,22 +206,44 @@ class MainActivity : AppCompatActivity(), LocationListener {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (!fineGranted && !coarseGranted) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                ),
-                1001
-            )
-        } else {
+            needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            needed.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val notifGranted = ActivityCompat.checkSelfPermission(
+                this, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!notifGranted) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 1001)
+        }
+
+        if (fineGranted || coarseGranted) {
             startLocationUpdates()
+            startNavServiceSafely("Menunggu rute...")
+        }
+    }
+
+    private fun startNavServiceSafely(text: String) {
+        try {
+            NavForegroundService.start(this, text)
+        } catch (_: Exception) {
+            NavLocalServer.start()
         }
     }
 
     @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+        // Remove previous listeners first to avoid duplicates
+        try {
+            locationManager.removeUpdates(this)
+        } catch (_: Exception) {
+        }
 
         val providers = mutableListOf(
             LocationManager.GPS_PROVIDER,
@@ -225,10 +274,12 @@ class MainActivity : AppCompatActivity(), LocationListener {
         if (bestLast != null) {
             onLocationChanged(bestLast)
         } else if (!anyEnabled) {
-            tvStatus.text = "Aktifkan GPS/Lokasi di pengaturan HP Anda"
+            lastNavSummary = "Aktifkan GPS HP"
+            updateStatusBar()
             Toast.makeText(this, "GPS/Lokasi HP dalam keadaan mati", Toast.LENGTH_LONG).show()
         } else {
-            tvStatus.text = "Mencari sinyal lokasi... (atau tekan lama peta)"
+            lastNavSummary = "Mencari sinyal lokasi..."
+            updateStatusBar()
         }
     }
 
@@ -238,15 +289,25 @@ class MainActivity : AppCompatActivity(), LocationListener {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1001 && grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
-            startLocationUpdates()
-        } else {
-            tvStatus.text = "Izin lokasi ditolak"
+        if (requestCode == 1001) {
+            val locGranted = ActivityCompat.checkSelfPermission(
+                this, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED || ActivityCompat.checkSelfPermission(
+                this, Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (locGranted) {
+                startLocationUpdates()
+                startNavServiceSafely("Menunggu rute...")
+            } else {
+                lastNavSummary = "Izin lokasi ditolak"
+                updateStatusBar()
+            }
         }
     }
 
     private fun searchAndRoute(query: String) {
-        tvStatus.text = "Mencari \"$query\"..."
+        lastNavSummary = "Mencari \"$query\"..."
+        updateStatusBar()
         Toast.makeText(this, "Mencari \"$query\"...", Toast.LENGTH_SHORT).show()
         thread {
             try {
@@ -254,29 +315,37 @@ class MainActivity : AppCompatActivity(), LocationListener {
                 val found = OsmRouter.searchPlace(query, bias)
                 if (found == null) {
                     runOnUiThread {
-                        tvStatus.text = "Lokasi \"$query\" tidak ditemukan"
-                        Toast.makeText(this, "Lokasi tidak ditemukan", Toast.LENGTH_SHORT).show()
+                        lastNavSummary = "Lokasi tidak ditemukan"
+                        updateStatusBar()
+                        Toast.makeText(this, "Lokasi \"$query\" tidak ditemukan", Toast.LENGTH_SHORT).show()
                     }
                     return@thread
                 }
                 startRoutingTo(found.first, found.second)
             } catch (e: Exception) {
                 runOnUiThread {
-                    tvStatus.text = "Gagal mencari: ${e.message}"
+                    lastNavSummary = "Gagal cari: ${e.message}"
+                    updateStatusBar()
                     Toast.makeText(this, "Gagal mencari: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
 
-    private fun startRoutingTo(dest: GeoPoint, label: String) {
-        runOnUiThread { tvStatus.text = "Menghitung rute ke $label..." }
+    private fun startRoutingTo(dest: GeoPoint, label: String, isReroute: Boolean = false) {
+        activeDestination = dest
+        activeDestLabel = label
+        runOnUiThread {
+            lastNavSummary = if (isReroute) "Menghitung ulang rute..." else "Menghitung rute ke $label..."
+            updateStatusBar()
+        }
         thread {
             try {
                 val route = OsmRouter.fetchRoute(currentLocation, dest)
                 if (route == null) {
                     runOnUiThread {
-                        tvStatus.text = "Rute tidak ditemukan"
+                        lastNavSummary = "Rute tidak ditemukan"
+                        updateStatusBar()
                         Toast.makeText(this, "Rute tidak ditemukan", Toast.LENGTH_SHORT).show()
                     }
                     return@thread
@@ -300,18 +369,24 @@ class MainActivity : AppCompatActivity(), LocationListener {
                     mapView.overlays.add(routeLine)
                     mapView.overlays.add(destMarker)
 
-                    if (route.geometry.size >= 2) {
+                    if (!isReroute && route.geometry.size >= 2) {
                         val box = BoundingBox.fromGeoPoints(route.geometry)
                         mapView.zoomToBoundingBox(box, true, 120)
                     }
                     mapView.invalidate()
-                    Toast.makeText(this, "Rute ke $label siap", Toast.LENGTH_SHORT).show()
+                    if (!isReroute) {
+                        Toast.makeText(this, "Rute ke $label siap", Toast.LENGTH_SHORT).show()
+                    }
+                    startNavServiceSafely("Navigasi ke $label")
                 }
                 pushPayload(active = true)
             } catch (e: Exception) {
                 runOnUiThread {
-                    tvStatus.text = "Error routing: ${e.message}"
-                    Toast.makeText(this, "Error routing: ${e.message}", Toast.LENGTH_LONG).show()
+                    lastNavSummary = "Error routing: ${e.message}"
+                    updateStatusBar()
+                    if (!isReroute) {
+                        Toast.makeText(this, "Error routing: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
@@ -321,10 +396,12 @@ class MainActivity : AppCompatActivity(), LocationListener {
         val firstFix = !hasLocationFix
         hasLocationFix = true
         currentLocation = GeoPoint(location.latitude, location.longitude)
-        if (location.hasBearing()) {
+        val speedMs = if (location.hasSpeed()) location.speed else 0f
+        currentSpeedKmh = (speedMs * 3.6).toInt()
+        if (location.hasBearing() && speedMs >= 1.5f) {
             currentHeading = location.bearing.toDouble()
+            hasValidBearing = true
         }
-        currentSpeedKmh = if (location.hasSpeed()) (location.speed * 3.6).toInt() else 0
 
         userMarker?.position = currentLocation
         if (firstFix || activeRoute != null) {
@@ -332,7 +409,8 @@ class MainActivity : AppCompatActivity(), LocationListener {
         }
         if (firstFix && activeRoute == null) {
             mapView.controller.setZoom(17.0)
-            tvStatus.text = "Lokasi terdeteksi • Tekan lama peta atau cari tujuan"
+            lastNavSummary = "GPS OK • Tekan lama peta / cari tujuan"
+            updateStatusBar()
         }
         mapView.invalidate()
 
@@ -354,14 +432,25 @@ class MainActivity : AppCompatActivity(), LocationListener {
                 put("heading", currentHeading)
                 put("routePoints", JSONArray())
             }
-            navServer.updatePayload(json.toString())
+            NavLocalServer.updatePayload(json.toString())
             return
         }
 
-        if (currentStepIndex < route.steps.size - 1) {
-            val nextTarget = route.steps[currentStepIndex + 1].location
-            if (currentLocation.distanceToAsDouble(nextTarget) < 25.0) {
-                currentStepIndex++
+        // Check off-route distance (> 65m away from route polyline -> auto reroute every 10s)
+        val (closestIdx, distToRoute) = OsmRouter.findClosestPoint(currentLocation, route.geometry)
+        val dest = activeDestination
+        val now = System.currentTimeMillis()
+        if (distToRoute > 65.0 && dest != null && (now - lastRerouteMs) > 10000L) {
+            lastRerouteMs = now
+            startRoutingTo(dest, activeDestLabel.ifBlank { "Tujuan" }, isReroute = true)
+            return
+        }
+
+        // Advance step robustly (even if user skipped past an intermediate step)
+        for (idx in (route.steps.size - 1) downTo (currentStepIndex + 1)) {
+            if (currentLocation.distanceToAsDouble(route.steps[idx].location) < 35.0) {
+                currentStepIndex = idx
+                break
             }
         }
 
@@ -369,17 +458,33 @@ class MainActivity : AppCompatActivity(), LocationListener {
         val nextStep = route.steps.getOrNull(currentStepIndex + 1) ?: currentStep
         val distToTurn = currentLocation.distanceToAsDouble(nextStep.location)
 
+        // Include proportional remaining time of current step so ETA is never 0
+        val currentStepRatio = if (currentStep.distanceMeters > 1.0) {
+            (distToTurn / currentStep.distanceMeters).coerceIn(0.0, 1.0)
+        } else 0.0
         var remainingDist = distToTurn
-        var remainingTime = 0.0
+        var remainingTime = currentStep.durationSeconds * currentStepRatio
         for (i in (currentStepIndex + 1) until route.steps.size) {
             remainingDist += route.steps[i].distanceMeters
             remainingTime += route.steps[i].durationSeconds
         }
 
+        // If stationary (no GPS bearing yet), align mini-map with upcoming route direction
+        var effectiveHeading = currentHeading
+        if (!hasValidBearing && route.geometry.size >= 2) {
+            val nextVertexIdx = (closestIdx + 1).coerceAtMost(route.geometry.lastIndex)
+            if (nextVertexIdx > closestIdx) {
+                effectiveHeading = OsmRouter.bearingDegrees(
+                    route.geometry[closestIdx],
+                    route.geometry[nextVertexIdx]
+                )
+            }
+        }
+
         val maneuver = OsmRouter.mapManeuver(nextStep.maneuverType, nextStep.modifier)
         val miniMapPoints = OsmRouter.projectNearbyRoutePoints(
             userPos = currentLocation,
-            headingDeg = currentHeading,
+            headingDeg = effectiveHeading,
             route = route.geometry
         )
 
@@ -392,13 +497,14 @@ class MainActivity : AppCompatActivity(), LocationListener {
             put("speedKmh", currentSpeedKmh)
             put("streetName", currentStep.streetName)
             put("nextStreet", nextStep.streetName.ifBlank { "Ikuti rute" })
-            put("heading", currentHeading)
+            put("heading", effectiveHeading)
             put("routePoints", miniMapPoints)
         }
-        navServer.updatePayload(json.toString())
+        NavLocalServer.updatePayload(json.toString())
 
         runOnUiThread {
-            tvStatus.text = "${nextStep.streetName.ifBlank { maneuver }} • ${distToTurn.toInt()} m"
+            lastNavSummary = "${nextStep.streetName.ifBlank { maneuver }} • ${distToTurn.toInt()} m"
+            updateStatusBar()
         }
     }
 
@@ -414,9 +520,13 @@ class MainActivity : AppCompatActivity(), LocationListener {
 
     override fun onDestroy() {
         super.onDestroy()
-        navServer.stop()
+        uiHandler.removeCallbacks(watchStatusTicker)
         if (::locationManager.isInitialized) {
             locationManager.removeUpdates(this)
+        }
+        if (activeRoute == null) {
+            NavForegroundService.stop(this)
+            NavLocalServer.stop()
         }
     }
 }
