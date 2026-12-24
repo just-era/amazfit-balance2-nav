@@ -1,0 +1,13 @@
+# Node / Zepp OS
+node_modules/
+dist/
+.zeus/
+
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
