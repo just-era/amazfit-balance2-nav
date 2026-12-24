@@ -6,5 +6,8 @@
     "dev": "zeus dev",
     "preview": "zeus preview",
     "build": "zeus build"
+  },
+  "dependencies": {
+    "@zeppos/zml": "0.0.43"
   }
 }
