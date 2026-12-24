@@ -8,12 +8,17 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
+import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import org.osmdroid.config.Configuration
@@ -48,6 +53,18 @@ class MainActivity : AppCompatActivity(), LocationListener {
         Configuration.getInstance().userAgentValue = packageName
         setContentView(R.layout.activity_main)
 
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        val rootLayout = findViewById<View>(R.id.rootLayout)
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
         mapView = findViewById(R.id.mapView)
         etSearch = findViewById(R.id.etSearch)
         tvStatus = findViewById(R.id.tvStatus)
@@ -55,6 +72,16 @@ class MainActivity : AppCompatActivity(), LocationListener {
         setupMap()
         navServer.start()
         requestLocationAndStart()
+
+        etSearch.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                val q = etSearch.text.toString().trim()
+                if (q.isNotEmpty()) searchAndRoute(q)
+                true
+            } else {
+                false
+            }
+        }
 
         findViewById<Button>(R.id.btnSearch).setOnClickListener {
             val q = etSearch.text.toString().trim()
