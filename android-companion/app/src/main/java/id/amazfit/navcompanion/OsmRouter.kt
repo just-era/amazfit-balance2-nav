@@ -26,28 +26,63 @@ data class RouteResult(
 
 object OsmRouter {
 
-    fun searchPlace(query: String): Pair<GeoPoint, String>? {
+    fun searchPlace(query: String, biasLocation: GeoPoint? = null): Pair<GeoPoint, String>? {
+        // 1. Try Photon (with location bias so nearby places in Indonesia rank first)
+        try {
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            val bias = if (biasLocation != null) {
+                "&lat=${biasLocation.latitude}&lon=${biasLocation.longitude}"
+            } else ""
+            val url = URL("https://photon.komoot.io/api/?q=$encoded&limit=1$bias")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "AmazfitNavCompanion/1.0 (Android)")
+                setRequestProperty("Accept", "application/json")
+                connectTimeout = 8000
+                readTimeout = 8000
+            }
+            if (conn.responseCode in 200..299) {
+                val text = conn.inputStream.bufferedReader().readText()
+                val root = JSONObject(text)
+                val features = root.getJSONArray("features")
+                if (features.length() > 0) {
+                    val first = features.getJSONObject(0)
+                    val coords = first.getJSONObject("geometry").getJSONArray("coordinates")
+                    val lon = coords.getDouble(0)
+                    val lat = coords.getDouble(1)
+                    val props = first.optJSONObject("properties")
+                    val name = props?.optString("name")?.ifBlank { null }
+                        ?: props?.optString("street")?.ifBlank { null }
+                        ?: query
+                    return GeoPoint(lat, lon) to name
+                }
+            }
+        } catch (_: Exception) {
+            // Fall through to Nominatim
+        }
+
+        // 2. Fallback to Nominatim (OpenStreetMap)
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = URL("https://photon.komoot.io/api/?q=$encoded&limit=1")
-        val conn = (url.openConnection() as HttpURLConnection).apply {
+        val nomUrl = URL("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=$encoded")
+        val conn = (nomUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            setRequestProperty("User-Agent", "AmazfitNavCompanion/1.0")
-            connectTimeout = 8000
-            readTimeout = 8000
+            setRequestProperty("User-Agent", "AmazfitNavCompanion/1.0 (id.amazfit.navcompanion)")
+            setRequestProperty("Accept", "application/json")
+            connectTimeout = 10000
+            readTimeout = 10000
+        }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            throw RuntimeException("Server pencarian HTTP $code")
         }
         val text = conn.inputStream.bufferedReader().readText()
-        val root = JSONObject(text)
-        val features = root.getJSONArray("features")
-        if (features.length() == 0) return null
-        val first = features.getJSONObject(0)
-        val coords = first.getJSONObject("geometry").getJSONArray("coordinates")
-        val lon = coords.getDouble(0)
-        val lat = coords.getDouble(1)
-        val props = first.optJSONObject("properties")
-        val name = props?.optString("name")?.ifBlank { null }
-            ?: props?.optString("street")?.ifBlank { null }
-            ?: query
-        return GeoPoint(lat, lon) to name
+        val arr = JSONArray(text)
+        if (arr.length() == 0) return null
+        val first = arr.getJSONObject(0)
+        val lat = first.getString("lat").toDouble()
+        val lon = first.getString("lon").toDouble()
+        val displayName = first.optString("display_name", query).substringBefore(",")
+        return GeoPoint(lat, lon) to displayName
     }
 
     fun fetchRoute(start: GeoPoint, end: GeoPoint): RouteResult? {
@@ -57,9 +92,13 @@ object OsmRouter {
                 "?steps=true&geometries=geojson&overview=full"
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            setRequestProperty("User-Agent", "AmazfitNavCompanion/1.0")
-            connectTimeout = 10000
-            readTimeout = 10000
+            setRequestProperty("User-Agent", "AmazfitNavCompanion/1.0 (Android)")
+            connectTimeout = 12000
+            readTimeout = 12000
+        }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            throw RuntimeException("OSRM HTTP $code")
         }
         val text = conn.inputStream.bufferedReader().readText()
         val root = JSONObject(text)
@@ -114,10 +153,6 @@ object OsmRouter {
         }
     }
 
-    /**
-     * Projects nearby route points into heading-up pixel offsets [-140..140]
-     * for the 320x200 Zepp OS mini-map canvas.
-     */
     fun projectNearbyRoutePoints(
         userPos: GeoPoint,
         headingDeg: Double,
@@ -128,7 +163,6 @@ object OsmRouter {
         val result = JSONArray()
         if (route.isEmpty()) return result
 
-        // Find closest vertex on route
         var closestIdx = 0
         var minD = Double.MAX_VALUE
         for (i in route.indices) {
@@ -155,7 +189,6 @@ object OsmRouter {
             val eastMeters = (pt.longitude - userPos.longitude) * metersPerDegLon
             val northMeters = (pt.latitude - userPos.latitude) * metersPerDegLat
 
-            // Rotate by -heading so forward is UP (-y on canvas)
             val rx = eastMeters * cosH - northMeters * sinH
             val ry = eastMeters * sinH + northMeters * cosH
 
