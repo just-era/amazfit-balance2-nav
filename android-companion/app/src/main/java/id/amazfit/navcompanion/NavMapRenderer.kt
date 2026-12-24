@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.util.LruCache
@@ -19,8 +21,35 @@ object NavMapRenderer {
     private const val HEIGHT = 360
     private const val TILE_SIZE = 256
 
-    // Separate cache key per theme (dark/light) & zoom
+    // Single tile cache works for both Light and Dark mode (instant theme switching!)
     private val tileCache = object : LruCache<String, Bitmap>(64) {}
+
+    /**
+     * Converts standard OSM tiles into a sleek, high-contrast midnight-navy AMOLED dark map
+     * without needing any paid/API-key tile server.
+     */
+    fun createDarkMapColorFilter(): ColorMatrixColorFilter {
+        // 1. Invert brightness + reduce glare, 2. Rotate hue ~180 deg so water stays blue and parks stay dark teal
+        val invert = ColorMatrix(
+            floatArrayOf(
+                -0.88f, 0f, 0f, 0f, 235f,
+                0f, -0.88f, 0f, 0f, 240f,
+                0f, 0f, -0.85f, 0f, 248f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        // Slight cool midnight tint & saturation control for crisp AMOLED readability
+        val hueShift = ColorMatrix(
+            floatArrayOf(
+                0.78f, 0.14f, 0.08f, 0f, -12f,
+                0.08f, 0.84f, 0.08f, 0f, -6f,
+                0.08f, 0.14f, 0.90f, 0f, 6f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        invert.postConcat(hueShift)
+        return ColorMatrixColorFilter(invert)
+    }
 
     private fun latLonToWorldPx(lat: Double, lon: Double, zoom: Int): Pair<Double, Double> {
         val n = (1 shl zoom).toDouble()
@@ -30,52 +59,39 @@ object NavMapRenderer {
         return x to y
     }
 
-    private fun fetchTile(z: Int, x: Int, y: Int, darkMode: Boolean): Bitmap? {
+    private fun fetchTile(z: Int, x: Int, y: Int): Bitmap? {
         val maxTile = 1 shl z
         if (y < 0 || y >= maxTile) return null
         val wrappedX = ((x % maxTile) + maxTile) % maxTile
-        val style = if (darkMode) "dark" else "voyager"
-        val key = "$style/$z/$wrappedX/$y"
+        val key = "$z/$wrappedX/$y"
 
         synchronized(tileCache) {
             tileCache.get(key)?.let { return it }
         }
 
-        // CartoDB Dark Matter (crisp AMOLED night mode) & CartoDB Voyager (clean Google Maps-like day mode)
-        val urls = if (darkMode) {
-            listOf(
-                "https://a.basemaps.cartocdn.com/dark_all/$z/$wrappedX/$y.png",
-                "https://tile.openstreetmap.org/$z/$wrappedX/$y.png"
-            )
-        } else {
-            listOf(
-                "https://a.basemaps.cartocdn.com/rastertiles/voyager/$z/$wrappedX/$y.png",
-                "https://tile.openstreetmap.org/$z/$wrappedX/$y.png"
-            )
-        }
-
-        for (u in urls) {
-            var conn: HttpURLConnection? = null
-            try {
-                conn = (URL(u).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    setRequestProperty("User-Agent", "AmazfitNavCompanion/2.0 (id.amazfit.navcompanion)")
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                }
-                if (conn.responseCode in 200..299) {
-                    val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                    if (bmp != null) {
-                        synchronized(tileCache) { tileCache.put(key, bmp) }
-                        return bmp
-                    }
-                }
-            } catch (_: Exception) {
-            } finally {
-                conn?.disconnect()
+        var conn: HttpURLConnection? = null
+        return try {
+            val url = URL("https://tile.openstreetmap.org/$z/$wrappedX/$y.png")
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "AmazfitNavCompanion/2.0 (id.amazfit.navcompanion)")
+                connectTimeout = 5000
+                readTimeout = 5000
             }
+            if (conn.responseCode in 200..299) {
+                val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                if (bmp != null) {
+                    synchronized(tileCache) { tileCache.put(key, bmp) }
+                }
+                bmp
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
         }
-        return null
     }
 
     fun renderMapPng(
@@ -91,7 +107,6 @@ object NavMapRenderer {
             val canvas = Canvas(bmp)
             canvas.drawColor(if (darkMode) Color.parseColor("#0D1520") else Color.parseColor("#E8ECEF"))
 
-            // Place user marker slightly below center so more road ahead is visible between HUD bars
             val cx = WIDTH / 2f
             val cy = HEIGHT * 0.58f
             val (userWorldX, userWorldY) = latLonToWorldPx(userPos.latitude, userPos.longitude, z)
@@ -102,12 +117,16 @@ object NavMapRenderer {
             canvas.save()
             canvas.rotate(-headingDeg.toFloat(), cx, cy)
 
-            val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+            val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                if (darkMode) {
+                    colorFilter = createDarkMapColorFilter()
+                }
+            }
             for (dx in -1..1) {
                 for (dy in -1..1) {
                     val tx = centerTileX + dx
                     val ty = centerTileY + dy
-                    val tile = fetchTile(z, tx, ty, darkMode) ?: continue
+                    val tile = fetchTile(z, tx, ty) ?: continue
                     val drawX = (tx * TILE_SIZE - userWorldX).toFloat() + cx
                     val drawY = (ty * TILE_SIZE - userWorldY).toFloat() + cy
                     canvas.drawBitmap(tile, drawX, drawY, tilePaint)
@@ -138,7 +157,7 @@ object NavMapRenderer {
 
                 val casingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    color = if (darkMode) Color.parseColor("#004D7A") else Color.parseColor("#0B2545")
+                    color = if (darkMode) Color.parseColor("#003B5C") else Color.parseColor("#0B2545")
                     strokeWidth = 13f
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
@@ -156,7 +175,6 @@ object NavMapRenderer {
 
             canvas.restore()
 
-            // Crisp Google Maps-style navigation chevron
             val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
                 color = if (darkMode) Color.parseColor("#5500E5FF") else Color.parseColor("#441A73E8")

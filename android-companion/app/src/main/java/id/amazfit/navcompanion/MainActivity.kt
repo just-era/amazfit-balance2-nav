@@ -4,7 +4,11 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -38,10 +42,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
-import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
@@ -135,34 +138,6 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         }
     }
 
-    private val cartoDarkSource = object : OnlineTileSourceBase(
-        "CartoDark", 1, 19, 256, ".png",
-        arrayOf(
-            "https://a.basemaps.cartocdn.com/dark_all/",
-            "https://b.basemaps.cartocdn.com/dark_all/",
-            "https://c.basemaps.cartocdn.com/dark_all/"
-        )
-    ) {
-        override fun getTileURLString(pMapTileIndex: Long): String {
-            return baseUrl + MapTileIndex.getZoom(pMapTileIndex) + "/" +
-                MapTileIndex.getX(pMapTileIndex) + "/" + MapTileIndex.getY(pMapTileIndex) + ".png"
-        }
-    }
-
-    private val cartoVoyagerSource = object : OnlineTileSourceBase(
-        "CartoVoyager", 1, 19, 256, ".png",
-        arrayOf(
-            "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://c.basemaps.cartocdn.com/rastertiles/voyager/"
-        )
-    ) {
-        override fun getTileURLString(pMapTileIndex: Long): String {
-            return baseUrl + MapTileIndex.getZoom(pMapTileIndex) + "/" +
-                MapTileIndex.getX(pMapTileIndex) + "/" + MapTileIndex.getY(pMapTileIndex) + ".png"
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Configuration.getInstance().userAgentValue = "$packageName/2.0"
@@ -233,6 +208,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     }
 
     private fun setupMap() {
+        mapView.setTileSource(TileSourceFactory.MAPNIK)
         applyMapTheme()
         mapView.setMultiTouchControls(true)
         mapView.controller.setZoom(16.0)
@@ -241,6 +217,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         userMarker = Marker(mapView).apply {
             position = currentLocation
             title = "Posisi Anda"
+            icon = createUserDotDrawable()
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
         }
         mapView.overlays.add(userMarker)
@@ -264,8 +241,34 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         mapView.overlays.add(eventsOverlay)
     }
 
+    private fun createUserDotDrawable(): BitmapDrawable {
+        val sz = dp(28)
+        val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val r = sz / 2f
+        c.drawCircle(r, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#4400E5FF")
+        })
+        c.drawCircle(r, r, r * 0.56f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+        })
+        c.drawCircle(r, r, r * 0.42f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00E676")
+        })
+        return BitmapDrawable(resources, bmp)
+    }
+
     private fun applyMapTheme() {
-        mapView.setTileSource(if (darkMapMode) cartoDarkSource else cartoVoyagerSource)
+        val overlay = mapView.overlayManager.tilesOverlay
+        if (darkMapMode) {
+            overlay.setColorFilter(NavMapRenderer.createDarkMapColorFilter())
+            overlay.loadingBackgroundColor = Color.parseColor("#0D1520")
+            overlay.loadingLineColor = Color.parseColor("#1B2A3B")
+        } else {
+            overlay.setColorFilter(null)
+            overlay.loadingBackgroundColor = Color.parseColor("#E8ECEF")
+            overlay.loadingLineColor = Color.parseColor("#CFD8DC")
+        }
         btnMapTheme.text = if (darkMapMode) "🌙" else "☀️"
         mapView.invalidate()
     }
