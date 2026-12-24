@@ -1,46 +1,47 @@
-import { BaseSideService } from '@zeppos/zml/base-side'
+import { messaging } from '@zos/ble'
 
 const LOCAL_COMPANION_URL = 'http://127.0.0.1:8765/nav'
 
-AppSideService(
-  BaseSideService({
-    onInit() {
-      console.log('Amazfit Nav Side Service initialized')
-    },
+function strToArrayBuffer(str) {
+  var utf8 = unescape(encodeURIComponent(str))
+  var buf = new ArrayBuffer(utf8.length)
+  var view = new Uint8Array(buf)
+  for (var i = 0; i < utf8.length; i++) {
+    view[i] = utf8.charCodeAt(i)
+  }
+  return buf
+}
 
-    onRequest(req, res) {
-      if (req.method === 'GET_NAV') {
-        fetchNavigationData(res)
-      } else {
-        res(null, { error: 'Unknown method' })
-      }
-    },
+AppSideService({
+  onInit() {
+    console.log('Amazfit Nav Side Service initialized')
+    messaging.peerSocket.addListener('message', function () {
+      fetchAndSend()
+    })
+  },
+  onRun() {},
+  onDestroy() {
+    console.log('Amazfit Nav Side Service destroyed')
+  }
+})
 
-    onDestroy() {
-      console.log('Amazfit Nav Side Service destroyed')
-    }
-  })
-)
-
-async function fetchNavigationData(res) {
+async function fetchAndSend() {
   try {
-    const response = await fetch({
+    var response = await fetch({
       url: LOCAL_COMPANION_URL,
       method: 'GET',
       timeout: 3000
     })
-
-    const body =
+    var bodyStr =
       typeof response.body === 'string'
-        ? JSON.parse(response.body)
-        : response.body
-
-    res(null, { ok: true, data: body })
+        ? response.body
+        : JSON.stringify(response.body)
+    messaging.peerSocket.send(strToArrayBuffer(bodyStr))
   } catch (err) {
-    res(null, {
-      ok: false,
-      error: 'Companion app unreachable',
-      detail: String(err)
+    var errPayload = JSON.stringify({
+      active: false,
+      error: 'Companion app unreachable'
     })
+    messaging.peerSocket.send(strToArrayBuffer(errPayload))
   }
 }
