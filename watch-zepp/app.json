@@ -50,6 +50,60 @@
         }
       ],
       "designWidth": 480
+    },
+    "t-rex-3": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "t-rex-3",
+          "deviceSource": 8716544
+        },
+        {
+          "name": "t-rex-3-1",
+          "deviceSource": 8716545
+        },
+        {
+          "name": "t-rex-3-2",
+          "deviceSource": 8716547
+        }
+      ],
+      "designWidth": 480
+    },
+    "t-rex-3-pro": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "t-rex-3-pro",
+          "deviceSource": 10551552
+        },
+        {
+          "name": "t-rex-3-pro-1",
+          "deviceSource": 10551553
+        },
+        {
+          "name": "t-rex-3-pro-2",
+          "deviceSource": 10551555
+        }
+      ],
+      "designWidth": 480
     }
   },
   "i18n": {

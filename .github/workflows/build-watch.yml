@@ -1,0 +1,139 @@
+name: Build Zepp OS Watch Packages & QR
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'watch-zepp/**'
+      - '.github/workflows/build-watch.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-watch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Zeus CLI & QR tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y libcairo2
+          npm install -g @zeppos/zeus-cli@latest
+          pip install qrcode[pil]
+
+      - name: Install watch dependencies & build .zab
+        working-directory: watch-zepp
+        run: |
+          npm install
+          zeus build
+          ls -la dist/
+
+      - name: Extract per-device .zpk packages & generate QR codes
+        run: |
+          python3 - <<'PY'
+          import glob, io, json, os, zipfile, qrcode
+
+          zabs = glob.glob("watch-zepp/dist/*.zab")
+          assert zabs, "No .zab output found in watch-zepp/dist/"
+          zab_path = zabs[0]
+          print("Using ZAB:", zab_path)
+
+          os.makedirs("out-watch/dist", exist_ok=True)
+          with open(zab_path, "rb") as src, open("out-watch/dist/amazfit-nav-watch.zab", "wb") as dst:
+              dst.write(src.read())
+
+          source_map = {
+              8716544: "t-rex-3",
+              8716545: "t-rex-3",
+              8716547: "t-rex-3",
+              9568512: "balance-2",
+              9568513: "balance-2",
+              9568515: "balance-2",
+              10551552: "t-rex-3-pro",
+              10551553: "t-rex-3-pro",
+              10551555: "t-rex-3-pro",
+          }
+
+          extracted = {}
+          with zipfile.ZipFile(zab_path, "r") as zf:
+              print("ZAB entries:", zf.namelist())
+              for name in zf.namelist():
+                  if not name.endswith(".zpk"):
+                      continue
+                  zpk_bytes = zf.read(name)
+                  target = None
+                  # Detect target from inner device.zip/app.json or filename
+                  try:
+                      with zipfile.ZipFile(io.BytesIO(zpk_bytes), "r") as zpk_zip:
+                          if "device.zip" in zpk_zip.namelist():
+                              dev_bytes = zpk_zip.read("device.zip")
+                              with zipfile.ZipFile(io.BytesIO(dev_bytes), "r") as dev_zip:
+                                  if "app.json" in dev_zip.namelist():
+                                      app_meta = json.loads(dev_zip.read("app.json").decode("utf-8"))
+                                      for p in app_meta.get("platforms", []):
+                                          ds = p.get("deviceSource")
+                                          if ds in source_map:
+                                              target = source_map[ds]
+                                              break
+                  except Exception as e:
+                      print("Inspect warning for", name, e)
+
+                  if not target:
+                      lower = name.lower()
+                      if "t-rex-3-pro" in lower:
+                          target = "t-rex-3-pro"
+                      elif "t-rex-3" in lower:
+                          target = "t-rex-3"
+                      elif "balance-2" in lower:
+                          target = "balance-2"
+
+                  if target:
+                      out_zpk = f"out-watch/dist/amazfit-nav-{target}.zpk"
+                      with open(out_zpk, "wb") as f:
+                          f.write(zpk_bytes)
+                      extracted[target] = out_zpk
+                      print(f"Extracted {target} -> {out_zpk} ({len(zpk_bytes)} bytes)")
+
+          assert "t-rex-3" in extracted, f"Missing t-rex-3 zpk! Got: {list(extracted.keys())}"
+
+          base_raw = "raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist"
+          for target in extracted:
+              url = f"zpkd1://{base_raw}/amazfit-nav-{target}.zpk"
+              qr = qrcode.QRCode(
+                  version=None,
+                  error_correction=qrcode.constants.ERROR_CORRECT_M,
+                  box_size=10,
+                  border=4,
+              )
+              qr.add_data(url)
+              qr.make(fit=True)
+              img = qr.make_image(fill_color="black", back_color="white")
+              qr_path = f"out-watch/dist/qr-{target}.png"
+              img.save(qr_path)
+              print(f"Generated QR for {target}: {url} -> {qr_path}")
+          PY
+
+      - name: Push watch packages & QRs to watch-builds branch
+        run: |
+          rm -rf dist
+          mv out-watch/dist dist
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan watch-builds
+          git reset
+          git add -f dist/
+          git commit -m "Build Zepp OS watch packages (.zpk) & QR codes"
+          git push origin HEAD:watch-builds --force
