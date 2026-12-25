@@ -51,14 +51,17 @@ import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.MapTileProviderBasic
 import org.osmdroid.tileprovider.modules.INetworkAvailablityCheck
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.tileprovider.tilesource.TileSourcePolicy
 import org.osmdroid.tileprovider.util.SimpleRegisterReceiver
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.MapTileIndex
+import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -167,7 +170,13 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Configuration.getInstance().userAgentValue = "$packageName/3.0"
+        val osmBase = File(filesDir, "osmdroid").apply { mkdirs() }
+        val osmTiles = File(cacheDir, "osmdroid_tiles").apply { mkdirs() }
+        Configuration.getInstance().apply {
+            osmdroidBasePath = osmBase
+            osmdroidTileCache = osmTiles
+            userAgentValue = "$packageName/3.0.1"
+        }
         NavMapRenderer.init(this)
         createGtr1NotificationChannel()
 
@@ -262,7 +271,9 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             19,
             256,
             ".png",
-            arrayOf("http://127.0.0.1:8765/tile/")
+            arrayOf("http://127.0.0.1:8765/tile/"),
+            "© OpenStreetMap contributors",
+            TileSourcePolicy(6, 0)
         ) {
             override fun getTileURLString(pMapTileIndex: Long): String {
                 val z = MapTileIndex.getZoom(pMapTileIndex)
@@ -283,6 +294,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         )
         mapView.setTileSource(localTileSource)
         mapView.setUseDataConnection(true)
+        mapView.zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
         applyMapTheme()
         mapView.setMultiTouchControls(true)
         mapView.controller.setZoom(16.0)
@@ -336,8 +348,9 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         val overlay = mapView.overlayManager.tilesOverlay
         if (darkMapMode) {
             overlay.setColorFilter(NavMapRenderer.createDarkMapColorFilter())
-            overlay.loadingBackgroundColor = Color.parseColor("#0D1520")
-            overlay.loadingLineColor = Color.parseColor("#1B2A3B")
+            // Loading tiles also pass through the invert filter, so pre-invert tones render deep AMOLED dark
+            overlay.loadingBackgroundColor = Color.parseColor("#EFECE8")
+            overlay.loadingLineColor = Color.parseColor("#DCD7D0")
         } else {
             overlay.setColorFilter(null)
             overlay.loadingBackgroundColor = Color.parseColor("#E8ECEF")

@@ -5,6 +5,8 @@ import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -43,13 +45,15 @@ object NavLocalServer {
 
     fun start() {
         if (running.getAndSet(true)) return
+        val boundLatch = CountDownLatch(1)
         thread(isDaemon = true, name = "NavLocalServer") {
             try {
                 val ss = ServerSocket().apply {
                     reuseAddress = true
-                    bind(InetSocketAddress("127.0.0.1", PORT), 32)
+                    bind(InetSocketAddress("127.0.0.1", PORT), 64)
                 }
                 serverSocket = ss
+                boundLatch.countDown()
 
                 while (running.get()) {
                     val client = try {
@@ -60,7 +64,7 @@ object NavLocalServer {
                     thread(isDaemon = true) {
                         client.use { socket ->
                             try {
-                                socket.soTimeout = 5000
+                                socket.soTimeout = 10000
                                 val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
                                 val requestLine = reader.readLine() ?: return@use
                                 val path = requestLine.split(" ").getOrNull(1) ?: "/nav"
@@ -83,7 +87,7 @@ object NavLocalServer {
                                         val png = if (z != null && x != null && y != null) {
                                             NavMapRenderer.getOrFetchTileBytes(z, x, y, allowNetwork = true)
                                         } else null
-                                        writeBinaryResponse(out, png, "image/png")
+                                        writeBinaryResponse(out, png, "image/png", cacheControl = "public, max-age=604800")
                                     }
 
                                     // Rendered watch map PNG endpoint
@@ -112,11 +116,21 @@ object NavLocalServer {
                 }
             } catch (_: Exception) {
                 running.set(false)
+                boundLatch.countDown()
             }
+        }
+        try {
+            boundLatch.await(600L, TimeUnit.MILLISECONDS)
+        } catch (_: Exception) {
         }
     }
 
-    private fun writeBinaryResponse(out: OutputStream, bytes: ByteArray?, contentType: String) {
+    private fun writeBinaryResponse(
+        out: OutputStream,
+        bytes: ByteArray?,
+        contentType: String,
+        cacheControl: String = "no-store"
+    ) {
         if (bytes == null) {
             out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.UTF_8))
             out.flush()
@@ -126,7 +140,7 @@ object NavLocalServer {
             append("HTTP/1.1 200 OK\r\n")
             append("Content-Type: $contentType\r\n")
             append("Access-Control-Allow-Origin: *\r\n")
-            append("Cache-Control: no-store\r\n")
+            append("Cache-Control: $cacheControl\r\n")
             append("Content-Length: ${bytes.size}\r\n")
             append("Connection: close\r\n\r\n")
         }.toByteArray(Charsets.UTF_8)

@@ -15,7 +15,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.*
 
 object NavMapRenderer {
@@ -23,15 +25,28 @@ object NavMapRenderer {
     private const val WIDTH = 360
     private const val HEIGHT = 360
     private const val TILE_SIZE = 256
+    private const val USER_AGENT = "AmazfitNav/3.0 (+https://github.com/just-era/amazfit-balance2-nav)"
 
     @Volatile private var cacheDir: File? = null
     private val tileCache = object : LruCache<String, Bitmap>(72) {}
     private val cancelDownload = AtomicBoolean(false)
+    private val networkPermits = Semaphore(6, true)
+    private val osmBlockedUntilMs = AtomicLong(0L)
+    private val cartoHosts = arrayOf("a", "b", "c", "d")
 
     fun init(context: Context) {
         val dir = File(context.filesDir, "offline_tiles")
         if (!dir.exists()) dir.mkdirs()
         cacheDir = dir
+    }
+
+    private fun isValidPng(bytes: ByteArray?): Boolean {
+        return bytes != null &&
+            bytes.size > 100 &&
+            bytes[0] == 0x89.toByte() &&
+            bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() &&
+            bytes[3] == 0x47.toByte()
     }
 
     fun createDarkMapColorFilter(): ColorMatrixColorFilter {
@@ -73,9 +88,37 @@ object NavMapRenderer {
         return File(root, "$z/$x/$y.png")
     }
 
+    private fun fetchTileFromUrl(urlStr: String, isPrimaryOsm: Boolean): ByteArray? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Accept", "image/png,image/*;q=0.9,*/*;q=0.8")
+                connectTimeout = 4000
+                readTimeout = 5000
+            }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                val bytes = conn.inputStream.use { it.readBytes() }
+                if (isValidPng(bytes)) bytes else null
+            } else {
+                if (isPrimaryOsm && (code == 403 || code == 429 || code == 418)) {
+                    osmBlockedUntilMs.set(System.currentTimeMillis() + 5 * 60_000L)
+                }
+                null
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
     /**
-     * Reads tile PNG bytes from persistent disk cache first; if missing, fetches from OSM and caches on disk.
-     * Shared by BOTH the phone map (/tile/{z}/{x}/{y}.png) and the Amazfit Balance 2 map renderer!
+     * Reads tile PNG bytes from persistent disk cache first; if missing, fetches from OSM / CDN mirrors and caches on disk.
+     * Shared by BOTH the phone map (/tile/{z}/{x}/{y}.png) and the Watch map renderer!
      */
     fun getOrFetchTileBytes(z: Int, x: Int, y: Int, allowNetwork: Boolean = true): ByteArray? {
         val maxTile = 1 shl z
@@ -85,37 +128,46 @@ object NavMapRenderer {
         val file = tileDiskFile(z, wrappedX, y)
         if (file != null && file.exists() && file.length() > 100) {
             try {
-                return file.readBytes()
+                val cached = file.readBytes()
+                if (isValidPng(cached)) return cached
+                file.delete()
             } catch (_: Exception) {
             }
         }
 
         if (!allowNetwork) return null
 
-        var conn: HttpURLConnection? = null
+        val cartoSub = cartoHosts[(wrappedX + y) and 3]
+        val now = System.currentTimeMillis()
+        val candidates = mutableListOf<Pair<String, Boolean>>()
+        if (now >= osmBlockedUntilMs.get()) {
+            candidates.add("https://tile.openstreetmap.org/$z/$wrappedX/$y.png" to true)
+        }
+        candidates.add("https://$cartoSub.basemaps.cartocdn.com/rastertiles/voyager/$z/$wrappedX/$y.png" to false)
+        candidates.add("https://tile.openstreetmap.de/$z/$wrappedX/$y.png" to false)
+
+        var acquired = false
         return try {
-            val url = URL("https://tile.openstreetmap.org/$z/$wrappedX/$y.png")
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "AmazfitNavCompanion/2.5 (id.amazfit.navcompanion)")
-                connectTimeout = 5000
-                readTimeout = 5000
-            }
-            if (conn.responseCode in 200..299) {
-                val bytes = conn.inputStream.use { it.readBytes() }
-                if (bytes.size > 100 && file != null) {
-                    try {
-                        file.parentFile?.mkdirs()
-                        file.writeBytes(bytes)
-                    } catch (_: Exception) {
+            networkPermits.acquire()
+            acquired = true
+            for ((urlStr, isOsm) in candidates) {
+                val bytes = fetchTileFromUrl(urlStr, isOsm)
+                if (bytes != null) {
+                    if (file != null) {
+                        try {
+                            file.parentFile?.mkdirs()
+                            file.writeBytes(bytes)
+                        } catch (_: Exception) {
+                        }
                     }
+                    return bytes
                 }
-                bytes
-            } else null
+            }
+            null
         } catch (_: Exception) {
             null
         } finally {
-            conn?.disconnect()
+            if (acquired) networkPermits.release()
         }
     }
 
