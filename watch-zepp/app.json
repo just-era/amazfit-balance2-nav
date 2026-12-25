@@ -5,12 +5,12 @@
     "appName": "Amazfit Nav",
     "appType": "app",
     "version": {
-      "code": 4,
-      "name": "2.5.1"
+      "code": 5,
+      "name": "2.5.2"
     },
     "icon": "icon.png",
     "vender": "community",
-    "description": "Free turn-by-turn navigation, offline map & speed limit alerts for Amazfit Balance 2, T-Rex 3, and Cheetah series"
+    "description": "Free turn-by-turn navigation, offline map & speed limit alerts for all Zepp OS 3.0+ Amazfit watches"
   },
   "permissions": [
     "data:os.device.info",
@@ -24,6 +24,33 @@
     }
   },
   "targets": {
+    "balance": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "balance",
+          "deviceSource": 8519936
+        },
+        {
+          "name": "balance-1",
+          "deviceSource": 8519937
+        },
+        {
+          "name": "balance-2",
+          "deviceSource": 8519939
+        }
+      ],
+      "designWidth": 480
+    },
     "balance-2": {
       "module": {
         "page": {
@@ -47,9 +74,141 @@
         {
           "name": "balance-2-2",
           "deviceSource": 9568515
+        },
+        {
+          "name": "balance-2-3",
+          "deviceSource": 9572608
+        },
+        {
+          "name": "balance-2-4",
+          "deviceSource": 9572609
+        },
+        {
+          "name": "balance-2-5",
+          "deviceSource": 9572611
         }
       ],
       "designWidth": 480
+    },
+    "balance-2-xt": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "balance-2-xt",
+          "deviceSource": 10486016
+        },
+        {
+          "name": "balance-2-xt-1",
+          "deviceSource": 10486017
+        },
+        {
+          "name": "balance-2-xt-2",
+          "deviceSource": 10486019
+        }
+      ],
+      "designWidth": 480
+    },
+    "balance-3": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "balance-3",
+          "deviceSource": 11141376
+        },
+        {
+          "name": "balance-3-1",
+          "deviceSource": 11141377
+        },
+        {
+          "name": "balance-3-2",
+          "deviceSource": 11141379
+        },
+        {
+          "name": "balance-3-3",
+          "deviceSource": 11145472
+        },
+        {
+          "name": "balance-3-4",
+          "deviceSource": 11145473
+        },
+        {
+          "name": "balance-3-5",
+          "deviceSource": 11145475
+        }
+      ],
+      "designWidth": 480
+    },
+    "balance-ultra": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "balance-ultra",
+          "deviceSource": 11075840
+        },
+        {
+          "name": "balance-ultra-1",
+          "deviceSource": 11075841
+        },
+        {
+          "name": "balance-ultra-2",
+          "deviceSource": 11092224
+        },
+        {
+          "name": "balance-ultra-3",
+          "deviceSource": 11092225
+        }
+      ],
+      "designWidth": 480
+    },
+    "t-rex-ultra": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "t-rex-ultra",
+          "deviceSource": 6553856
+        },
+        {
+          "name": "t-rex-ultra-1",
+          "deviceSource": 6553857
+        }
+      ],
+      "designWidth": 454
     },
     "t-rex-3": {
       "module": {
@@ -105,6 +264,106 @@
       ],
       "designWidth": 480
     },
+    "t-rex-3-pro-44mm": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "t-rex-3-pro-44mm",
+          "deviceSource": 10682624
+        },
+        {
+          "name": "t-rex-3-pro-44mm-1",
+          "deviceSource": 10682625
+        },
+        {
+          "name": "t-rex-3-pro-44mm-2",
+          "deviceSource": 10682627
+        }
+      ],
+      "designWidth": 466
+    },
+    "t-rex-ultra-2": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "t-rex-ultra-2",
+          "deviceSource": 10879232
+        },
+        {
+          "name": "t-rex-ultra-2-1",
+          "deviceSource": 10879233
+        },
+        {
+          "name": "t-rex-ultra-2-2",
+          "deviceSource": 10879235
+        }
+      ],
+      "designWidth": 480
+    },
+    "t-rex-dual-solar": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "t-rex-dual-solar",
+          "deviceSource": 11403520
+        },
+        {
+          "name": "t-rex-dual-solar-1",
+          "deviceSource": 11403521
+        }
+      ],
+      "designWidth": 466
+    },
+    "cheetah-round": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "cheetah-round",
+          "deviceSource": 8192256
+        },
+        {
+          "name": "cheetah-round-1",
+          "deviceSource": 8192257
+        }
+      ],
+      "designWidth": 454
+    },
     "cheetah-pro": {
       "module": {
         "page": {
@@ -131,29 +390,6 @@
         }
       ],
       "designWidth": 480
-    },
-    "cheetah-round": {
-      "module": {
-        "page": {
-          "pages": [
-            "page/index"
-          ]
-        },
-        "app-side": {
-          "path": "app-side/index"
-        }
-      },
-      "platforms": [
-        {
-          "name": "cheetah-round",
-          "deviceSource": 8192256
-        },
-        {
-          "name": "cheetah-round-1",
-          "deviceSource": 8192257
-        }
-      ],
-      "designWidth": 454
     },
     "cheetah-square": {
       "module": {
@@ -235,6 +471,330 @@
         }
       ],
       "designWidth": 480
+    },
+    "active": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "active",
+          "deviceSource": 8323328
+        },
+        {
+          "name": "active-1",
+          "deviceSource": 8323329
+        }
+      ],
+      "designWidth": 390
+    },
+    "active-edge": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "active-edge",
+          "deviceSource": 8388864
+        },
+        {
+          "name": "active-edge-1",
+          "deviceSource": 8388865
+        }
+      ],
+      "designWidth": 360
+    },
+    "active-2-round": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "active-2-round",
+          "deviceSource": 8913152
+        },
+        {
+          "name": "active-2-round-1",
+          "deviceSource": 8913153
+        },
+        {
+          "name": "active-2-round-2",
+          "deviceSource": 8913155
+        },
+        {
+          "name": "active-2-round-3",
+          "deviceSource": 8913159
+        },
+        {
+          "name": "active-2-round-4",
+          "deviceSource": 10092800
+        },
+        {
+          "name": "active-2-round-5",
+          "deviceSource": 10092801
+        },
+        {
+          "name": "active-2-round-6",
+          "deviceSource": 10092803
+        },
+        {
+          "name": "active-2-round-7",
+          "deviceSource": 10092807
+        },
+        {
+          "name": "active-2-round-8",
+          "deviceSource": 10617091
+        }
+      ],
+      "designWidth": 466
+    },
+    "active-2-square": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "active-2-square",
+          "deviceSource": 10223872
+        },
+        {
+          "name": "active-2-square-1",
+          "deviceSource": 10223873
+        },
+        {
+          "name": "active-2-square-2",
+          "deviceSource": 10223875
+        }
+      ],
+      "designWidth": 390
+    },
+    "active-max": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "active-max",
+          "deviceSource": 10813697
+        },
+        {
+          "name": "active-max-1",
+          "deviceSource": 10813699
+        }
+      ],
+      "designWidth": 480
+    },
+    "active-3-premium": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "active-3-premium",
+          "deviceSource": 10944768
+        },
+        {
+          "name": "active-3-premium-1",
+          "deviceSource": 10944769
+        },
+        {
+          "name": "active-3-premium-2",
+          "deviceSource": 10944771
+        },
+        {
+          "name": "active-3-premium-3",
+          "deviceSource": 10948867
+        }
+      ],
+      "designWidth": 466
+    },
+    "gtr-4": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "gtr-4",
+          "deviceSource": 7930112
+        },
+        {
+          "name": "gtr-4-1",
+          "deviceSource": 7930113
+        },
+        {
+          "name": "gtr-4-2",
+          "deviceSource": 7864577
+        }
+      ],
+      "designWidth": 466
+    },
+    "gts-4": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "gts-4",
+          "deviceSource": 7995648
+        },
+        {
+          "name": "gts-4-1",
+          "deviceSource": 7995649
+        }
+      ],
+      "designWidth": 390
+    },
+    "falcon": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "falcon",
+          "deviceSource": 414
+        },
+        {
+          "name": "falcon-1",
+          "deviceSource": 415
+        }
+      ],
+      "designWidth": 416
+    },
+    "bip-5-unity": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "bip-5-unity",
+          "deviceSource": 8782081
+        },
+        {
+          "name": "bip-5-unity-1",
+          "deviceSource": 8782088
+        },
+        {
+          "name": "bip-5-unity-2",
+          "deviceSource": 8782089
+        }
+      ],
+      "designWidth": 320
+    },
+    "bip-6": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "bip-6",
+          "deviceSource": 9765120
+        },
+        {
+          "name": "bip-6-1",
+          "deviceSource": 9765121
+        },
+        {
+          "name": "bip-6-2",
+          "deviceSource": 10158337
+        }
+      ],
+      "designWidth": 390
+    },
+    "bip-max": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "bip-max",
+          "deviceSource": 11206915
+        }
+      ],
+      "designWidth": 432
     }
   },
   "i18n": {

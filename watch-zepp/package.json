@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "description": "Free OpenStreetMap Turn-by-Turn Navigation for Amazfit Balance 2",
   "scripts": {
-    "dev": "zeus dev",
-    "preview": "zeus preview",
-    "build": "zeus build"
+    "postinstall": "node scripts/sync-assets.js",
+    "dev": "node scripts/sync-assets.js && zeus dev",
+    "preview": "node scripts/sync-assets.js && zeus preview",
+    "build": "node scripts/sync-assets.js && zeus build"
   },
   "dependencies": {
     "@zeppos/zml": "0.0.43"

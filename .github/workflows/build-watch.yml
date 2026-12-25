@@ -34,17 +34,27 @@ jobs:
           npm install -g @zeppos/zeus-cli@latest
           pip install qrcode[pil]
 
-      - name: Install watch dependencies & build .zab
+      - name: Install watch dependencies, sync assets & build .zab
         working-directory: watch-zepp
         run: |
           npm install
+          node scripts/sync-assets.js
           zeus build
           ls -la dist/
 
-      - name: Extract per-device .zpk packages & generate QR codes
+      - name: Extract all per-device .zpk packages & generate QR codes
         run: |
           python3 - <<'PY'
           import glob, io, json, os, zipfile, qrcode
+
+          with open("watch-zepp/app.json", "r", encoding="utf-8") as f:
+              app_cfg = json.load(f)
+
+          source_map = {}
+          all_targets = list(app_cfg.get("targets", {}).keys())
+          for t_name, t_cfg in app_cfg.get("targets", {}).items():
+              for p in t_cfg.get("platforms", []):
+                  source_map[p["deviceSource"]] = t_name
 
           zabs = glob.glob("watch-zepp/dist/*.zab")
           assert zabs, "No .zab output found in watch-zepp/dist/"
@@ -55,41 +65,14 @@ jobs:
           with open(zab_path, "rb") as src, open("out-watch/dist/amazfit-nav-watch.zab", "wb") as dst:
               dst.write(src.read())
 
-          source_map = {
-              8716544: "t-rex-3",
-              8716545: "t-rex-3",
-              8716547: "t-rex-3",
-              9568512: "balance-2",
-              9568513: "balance-2",
-              9568515: "balance-2",
-              10551552: "t-rex-3-pro",
-              10551553: "t-rex-3-pro",
-              10551555: "t-rex-3-pro",
-              8126720: "cheetah-pro",
-              8126721: "cheetah-pro",
-              8126727: "cheetah-pro",
-              8192256: "cheetah-round",
-              8192257: "cheetah-round",
-              8257792: "cheetah-square",
-              8257793: "cheetah-square",
-              11010304: "cheetah-2-pro",
-              11010305: "cheetah-2-pro",
-              11010307: "cheetah-2-pro",
-              9961728: "cheetah-2-ultra",
-              9961729: "cheetah-2-ultra",
-              9978112: "cheetah-2-ultra",
-              9978113: "cheetah-2-ultra",
-          }
-
           extracted = {}
           with zipfile.ZipFile(zab_path, "r") as zf:
-              print("ZAB entries:", zf.namelist())
+              print("ZAB entry count:", len(zf.namelist()))
               for name in zf.namelist():
                   if not name.endswith(".zpk"):
                       continue
                   zpk_bytes = zf.read(name)
-                  target = None
-                  # Detect target from inner device.zip/app.json or filename
+                  matched_targets = set()
                   try:
                       with zipfile.ZipFile(io.BytesIO(zpk_bytes), "r") as zpk_zip:
                           if "device.zip" in zpk_zip.namelist():
@@ -100,34 +83,30 @@ jobs:
                                       for p in app_meta.get("platforms", []):
                                           ds = p.get("deviceSource")
                                           if ds in source_map:
-                                              target = source_map[ds]
-                                              break
+                                              matched_targets.add(source_map[ds])
                   except Exception as e:
                       print("Inspect warning for", name, e)
 
-                  if not target:
+                  if not matched_targets:
                       lower = name.lower()
-                      for cand in [
-                          "t-rex-3-pro", "t-rex-3", "balance-2",
-                          "cheetah-2-ultra", "cheetah-2-pro",
-                          "cheetah-pro", "cheetah-round", "cheetah-square"
-                      ]:
+                      for cand in sorted(all_targets, key=len, reverse=True):
                           if cand in lower:
-                              target = cand
+                              matched_targets.add(cand)
                               break
 
-                  if target:
+                  for target in sorted(matched_targets):
                       out_zpk = f"out-watch/dist/amazfit-nav-{target}.zpk"
                       with open(out_zpk, "wb") as f:
                           f.write(zpk_bytes)
                       extracted[target] = out_zpk
                       print(f"Extracted {target} -> {out_zpk} ({len(zpk_bytes)} bytes)")
 
-          for req in ["balance-2", "t-rex-3", "cheetah-pro", "cheetah-round", "cheetah-square"]:
-              assert req in extracted, f"Missing {req} zpk! Got: {list(extracted.keys())}"
+          missing = [t for t in all_targets if t not in extracted]
+          print(f"Total targets: {len(all_targets)}, Extracted: {len(extracted)}, Missing: {missing}")
+          assert not missing, f"Missing targets: {missing}"
 
           base_raw = "raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist"
-          for target in extracted:
+          for target in sorted(extracted.keys()):
               url = f"zpkd1://{base_raw}/amazfit-nav-{target}.zpk"
               qr = qrcode.QRCode(
                   version=None,
@@ -140,7 +119,7 @@ jobs:
               img = qr.make_image(fill_color="black", back_color="white")
               qr_path = f"out-watch/dist/qr-{target}.png"
               img.save(qr_path)
-              print(f"Generated QR for {target}: {url} -> {qr_path}")
+          print(f"Generated {len(extracted)} QR codes cleanly!")
           PY
 
       - name: Push watch packages & QRs to watch-builds branch
@@ -152,5 +131,5 @@ jobs:
           git checkout --orphan watch-builds
           git reset
           git add -f dist/
-          git commit -m "Build Zepp OS watch packages (.zpk) & QR codes"
+          git commit -m "Build all 28 Zepp OS 3.0+ watch packages (.zpk) & QR codes"
           git push origin HEAD:watch-builds --force
