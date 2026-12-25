@@ -90,15 +90,24 @@ Cara paling cepat (tanpa Android Studio):
 
 ---
 
-### 2. Install Aplikasi Jam (Balance 2 / T-Rex 3 / T-Rex 3 Pro 48mm)
+### 2. Install Aplikasi Jam (Balance 2 / T-Rex 3 / Seri Amazfit Cheetah)
 
 #### Cara Cepat (Scan QR Langsung Tanpa Komputer — Khusus Android Zepp App)
 Aktifkan **Developer Mode** di **Zepp App** (**Profil → Pengaturan → Tentang → ketuk logo Zepp 7×**), lalu masuk ke **Profil → Perangkat Anda → Developer Mode → Scan**, dan arahkan ke QR sesuai tipe jam Anda:
 
-| Amazfit Balance 2 | Amazfit T-Rex 3 | Amazfit T-Rex 3 Pro (48mm) |
+**Seri Balance & T-Rex:**
+
+| Amazfit Balance 2 (480px) | Amazfit T-Rex 3 (480px) | Amazfit T-Rex 3 Pro 48mm (480px) |
 | :---: | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-balance-2.png" width="180" alt="QR Amazfit Balance 2" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-t-rex-3.png" width="180" alt="QR Amazfit T-Rex 3" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-t-rex-3-pro.png" width="180" alt="QR Amazfit T-Rex 3 Pro" /> |
+| <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-balance-2.png" width="170" alt="QR Amazfit Balance 2" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-t-rex-3.png" width="170" alt="QR Amazfit T-Rex 3" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-t-rex-3-pro.png" width="170" alt="QR Amazfit T-Rex 3 Pro" /> |
 | [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-balance-2.zpk) | [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-t-rex-3.zpk) | [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-t-rex-3-pro.zpk) |
+
+**Seri Amazfit Cheetah:**
+
+| Cheetah (Round 454px) | Cheetah Pro (480px) | Cheetah (Square 390×450) | Cheetah 2 Pro (466px) | Cheetah 2 Ultra (480px) |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-cheetah-round.png" width="150" alt="QR Amazfit Cheetah Round" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-cheetah-pro.png" width="150" alt="QR Amazfit Cheetah Pro" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-cheetah-square.png" width="150" alt="QR Amazfit Cheetah Square" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-cheetah-2-pro.png" width="150" alt="QR Amazfit Cheetah 2 Pro" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-cheetah-2-ultra.png" width="150" alt="QR Amazfit Cheetah 2 Ultra" /> |
+| [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-cheetah-round.zpk) | [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-cheetah-pro.zpk) | [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-cheetah-square.zpk) | [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-cheetah-2-pro.zpk) | [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-cheetah-2-ultra.zpk) |
 
 #### Cara Alternatif via Komputer (Zeus CLI — Wajib untuk iOS / Jika QR Langsung Ditolak)
 Pastikan **Node.js (v18+)** terpasang di komputer Anda:
@@ -111,7 +120,7 @@ npm install -g @zeppos/zeus-cli
 git clone https://github.com/just-era/amazfit-balance2-nav.git
 cd amazfit-balance2-nav/watch-zepp
 
-# 3. Install dependency & jalankan preview QR (pilih balance-2, t-rex-3, atau t-rex-3-pro)
+# 3. Install dependency & jalankan preview QR (pilih target jam Anda)
 npm install
 zeus preview
 ```
