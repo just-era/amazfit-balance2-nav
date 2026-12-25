@@ -11,8 +11,8 @@ android {
         applicationId = "id.amazfit.navcompanion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.5"
+        versionCode = 4
+        versionName = "3.0"
     }
 
     buildTypes {
@@ -42,4 +42,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+    implementation("com.huawei.hms:wearengine:5.0.3.303")
 }

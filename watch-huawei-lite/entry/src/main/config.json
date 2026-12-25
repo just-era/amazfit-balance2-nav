@@ -1,0 +1,52 @@
+{
+  "app": {
+    "bundleName": "id.amazfit.navcompanion",
+    "vendor": "community",
+    "version": {
+      "code": 30000,
+      "name": "3.0.0"
+    }
+  },
+  "deviceConfig": {},
+  "module": {
+    "package": "id.amazfit.navcompanion.lite",
+    "name": ".MyApplication",
+    "deviceType": [
+      "liteWearable",
+      "wearable"
+    ],
+    "distro": {
+      "deliveryWithInstall": true,
+      "moduleName": "entry",
+      "moduleType": "entry"
+    },
+    "abilities": [
+      {
+        "name": "default",
+        "icon": "$media:icon",
+        "label": "Amazfit Nav",
+        "type": "page"
+      }
+    ],
+    "reqPermissions": [
+      {
+        "name": "ohos.permission.VIBRATE"
+      },
+      {
+        "name": "ohos.permission.KEEP_BACKGROUND_RUNNING"
+      }
+    ],
+    "js": [
+      {
+        "pages": [
+          "pages/index/index"
+        ],
+        "name": "default",
+        "window": {
+          "designWidth": 466,
+          "autoDesignWidth": true
+        }
+      }
+    ]
+  }
+}

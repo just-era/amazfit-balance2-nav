@@ -1,0 +1,170 @@
+.root {
+  width: 100%;
+  height: 100%;
+  background-color: #0D1520;
+}
+
+.map-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Rectangular screens (Huawei Watch Fit 5 / Fit 5 Pro / Fit 4 / Fit 3) */
+.top-hud-rect {
+  left: 0px;
+  top: 0px;
+  width: 100%;
+  height: 108px;
+  background-color: #E60B121C;
+  border-bottom-width: 3px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 18px;
+  padding-right: 18px;
+  padding-top: 10px;
+}
+
+/* Round screens (Huawei Watch GT 3 / GT 4 / GT 5 / GT 6 / Watch 3-5) */
+.top-hud-round {
+  left: 0px;
+  top: 0px;
+  width: 100%;
+  height: 118px;
+  background-color: #E60B121C;
+  border-bottom-width: 3px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 88px;
+  padding-right: 76px;
+  padding-top: 18px;
+}
+
+.arrow-canvas {
+  width: 54px;
+  height: 54px;
+}
+
+.top-text-col {
+  flex-direction: column;
+  justify-content: center;
+  margin-left: 12px;
+  width: 240px;
+}
+
+.dist-turn {
+  font-size: 34px;
+  color: #FFFFFF;
+}
+
+.street-name {
+  font-size: 20px;
+  color: #9FB3C8;
+  text-overflow: ellipsis;
+}
+
+.speed-sign {
+  left: 14px;
+  top: 205px;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  border-width: 5px;
+  border-color: #E53935;
+  justify-content: center;
+  align-items: center;
+}
+
+.speed-sign-text {
+  font-size: 22px;
+  text-align: center;
+}
+
+.zoom-col {
+  right: 14px;
+  top: 175px;
+  width: 52px;
+  height: 116px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.zoom-btn {
+  width: 50px;
+  height: 50px;
+  border-radius: 25px;
+  background-color: #E60B121C;
+  border-width: 2px;
+  border-color: #243B53;
+  color: #FFFFFF;
+  font-size: 28px;
+}
+
+.zoom-btn-gap {
+  margin-top: 12px;
+}
+
+.bottom-hud-rect {
+  left: 0px;
+  bottom: 0px;
+  width: 100%;
+  height: 98px;
+  background-color: #E60B121C;
+  border-top-width: 3px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.bottom-hud-round {
+  left: 0px;
+  bottom: 0px;
+  width: 100%;
+  height: 108px;
+  background-color: #E60B121C;
+  border-top-width: 3px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 10px;
+  padding-left: 68px;
+  padding-right: 68px;
+}
+
+.metrics-row {
+  width: 100%;
+  height: 36px;
+  flex-direction: row;
+  justify-content: space-around;
+  align-items: center;
+}
+
+.metric-eta {
+  font-size: 22px;
+  color: #00E5FF;
+  text-align: center;
+}
+
+.metric-dist {
+  font-size: 22px;
+  color: #FFFFFF;
+  text-align: center;
+}
+
+.metric-speed {
+  font-size: 22px;
+  color: #FFC107;
+  text-align: center;
+}
+
+.status-line {
+  width: 100%;
+  height: 26px;
+  margin-top: 4px;
+  font-size: 18px;
+  color: #829AB1;
+  text-align: center;
+  text-overflow: ellipsis;
+}

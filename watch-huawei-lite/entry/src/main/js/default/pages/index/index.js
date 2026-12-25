@@ -1,0 +1,287 @@
+import device from '@system.device'
+import brightness from '@system.brightness'
+import vibrator from '@system.vibrator'
+import { P2pClient, Builder } from '../../common/wearengine'
+
+// Package name & SHA-256 fingerprint of your Android Companion app (without colons).
+// Update PHONE_FINGERPRINT with your Android keystore SHA-256 from AppGallery Connect.
+const PHONE_PKG_NAME = 'id.amazfit.navcompanion'
+const PHONE_FINGERPRINT = 'YOUR_ANDROID_SHA256_FINGERPRINT_NO_COLONS'
+
+function formatDistance(meters) {
+  if (meters === null || meters === undefined || isNaN(meters)) return '--'
+  if (meters >= 1000) return (meters / 1000).toFixed(1) + ' km'
+  return Math.round(meters) + ' m'
+}
+
+function formatEta(seconds) {
+  if (!seconds || isNaN(seconds) || seconds <= 0) return '--'
+  const mins = Math.max(1, Math.round(seconds / 60))
+  if (mins >= 60) {
+    return Math.floor(mins / 60) + 'j ' + (mins % 60) + 'm'
+  }
+  return mins + ' mnt'
+}
+
+export default {
+  data: {
+    isRect: true,
+    mapSrc: '',
+    distTurn: 'Siap',
+    streetName: 'Buka app Android',
+    etaText: '-- mnt',
+    totalDistText: '-- km',
+    speedText: '0 km/j',
+    statusText: 'Menghubungkan Huawei Health...',
+    speedLimit: 0,
+    overspeed: false,
+    zoom: 16,
+    lastManeuver: '',
+    lastAlertKey: '',
+    lastOverspeedVibMs: 0
+  },
+
+  p2pClient: null,
+
+  onInit() {
+    // Auto-detect Huawei Watch Fit (rect) vs Watch GT / Watch (circle)
+    try {
+      device.getInfo({
+        success: (info) => {
+          if (info && info.screenShape) {
+            this.isRect = info.screenShape !== 'circle'
+          } else if (info && info.windowWidth && info.windowHeight) {
+            this.isRect = info.windowWidth !== info.windowHeight
+          }
+        }
+      })
+    } catch (e) {}
+
+    // Keep screen awake during navigation
+    try {
+      brightness.setKeepScreenOn({ keepScreenOn: true })
+    } catch (e) {}
+
+    this.initWearEngine()
+  },
+
+  onShow() {
+    this.drawManeuverArrow(this.lastManeuver || 'idle')
+  },
+
+  onDestroy() {
+    try {
+      brightness.setKeepScreenOn({ keepScreenOn: false })
+    } catch (e) {}
+    if (this.p2pClient) {
+      try {
+        this.p2pClient.unregisterReceiver({})
+      } catch (e) {}
+    }
+  },
+
+  initWearEngine() {
+    try {
+      this.p2pClient = new P2pClient()
+      this.p2pClient.setPeerPkgName(PHONE_PKG_NAME)
+      if (PHONE_FINGERPRINT && PHONE_FINGERPRINT.indexOf('YOUR_') !== 0) {
+        this.p2pClient.setPeerFingerPrint(PHONE_FINGERPRINT)
+      }
+
+      this.p2pClient.registerReceiver({
+        onSuccess: () => {
+          this.statusText = 'Siap • Menunggu rute HP'
+        },
+        onFailure: (err) => {
+          this.statusText = 'WearEngine: ' + (err && err.data ? err.data : 'gagal')
+        },
+        onReceiveMessage: (data) => {
+          if (!data) return
+          if (data.isFileType && data.name) {
+            // Received rendered AMOLED map PNG (alternating huawei_map_0.png / huawei_map_1.png)
+            this.mapSrc = 'internal://app/' + data.name
+            return
+          }
+          const raw = typeof data === 'string' ? data : (data.message || '')
+          if (!raw) return
+          try {
+            const nav = JSON.parse(raw)
+            this.applyNavPayload(nav)
+          } catch (e) {}
+        }
+      })
+    } catch (e) {
+      this.statusText = 'WearEngine tidak aktif'
+    }
+  },
+
+  applyNavPayload(nav) {
+    const limit = typeof nav.speedLimit === 'number' ? nav.speedLimit : 0
+    const over = Boolean(nav.overspeed && limit > 0)
+    this.speedLimit = limit
+    this.overspeed = over
+    if (typeof nav.zoom === 'number' && nav.zoom >= 14 && nav.zoom <= 18) {
+      this.zoom = nav.zoom
+    }
+
+    if (over) {
+      const now = Date.now()
+      if (now - this.lastOverspeedVibMs > 15000) {
+        this.lastOverspeedVibMs = now
+        this.vibrateDouble()
+      }
+    }
+
+    if (!nav.active) {
+      this.distTurn = 'Siap'
+      this.streetName = 'Pilih tujuan di HP'
+      this.etaText = '--'
+      this.totalDistText = '--'
+      this.speedText = Math.round(nav.speedKmh || 0) + ' km/j'
+      this.statusText = (nav.vehicle || 'Motor') + ' • Terhubung'
+      if (this.lastManeuver !== 'idle') {
+        this.lastManeuver = 'idle'
+        this.drawManeuverArrow('idle')
+      }
+      return
+    }
+
+    const maneuver = nav.maneuver || 'straight'
+    if (this.lastManeuver !== maneuver) {
+      this.lastManeuver = maneuver
+      this.drawManeuverArrow(maneuver)
+    }
+
+    this.distTurn = formatDistance(nav.distanceToTurn)
+    this.streetName = nav.nextStreet || nav.streetName || 'Ikuti rute'
+    this.etaText = formatEta(nav.etaSeconds)
+    this.totalDistText = formatDistance(nav.totalDistance)
+    this.speedText = Math.round(nav.speedKmh || 0) + ' km/j'
+    this.statusText = (nav.vehicle || 'Nav') + (nav.arrivalTime ? ' • Tiba ' + nav.arrivalTime : ' • Aktif')
+
+    this.checkTurnVibration(nav)
+  },
+
+  zoomIn() {
+    if (this.zoom < 18) {
+      this.zoom++
+      this.sendZoomCommand(this.zoom)
+    }
+  },
+
+  zoomOut() {
+    if (this.zoom > 14) {
+      this.zoom--
+      this.sendZoomCommand(this.zoom)
+    }
+  },
+
+  sendZoomCommand(z) {
+    this.statusText = 'Zoom ' + z + 'x'
+    if (!this.p2pClient) return
+    try {
+      const builder = new Builder()
+      builder.setMessage(JSON.stringify({ cmd: 'zoom', zoom: z }))
+      this.p2pClient.send(builder.build(), {})
+    } catch (e) {}
+  },
+
+  vibrateShort() {
+    try {
+      vibrator.vibrate({ mode: 'short' })
+    } catch (e) {}
+  },
+
+  vibrateDouble() {
+    this.vibrateShort()
+    setTimeout(() => {
+      this.vibrateShort()
+    }, 350)
+  },
+
+  checkTurnVibration(nav) {
+    const d = nav.distanceToTurn
+    const stepKey = (nav.maneuver || '') + '_' + (nav.nextStreet || '')
+    if (d <= 30 && this.lastAlertKey !== stepKey + '_30') {
+      this.lastAlertKey = stepKey + '_30'
+      this.vibrateShort()
+    } else if (d > 30 && d <= 100 && this.lastAlertKey !== stepKey + '_100' && this.lastAlertKey !== stepKey + '_30') {
+      this.lastAlertKey = stepKey + '_100'
+      this.vibrateShort()
+    }
+  },
+
+  drawManeuverArrow(maneuver) {
+    const el = this.$refs && this.$refs.arrowCanvas
+    if (!el || typeof el.getContext !== 'function') return
+    const ctx = el.getContext('2d')
+    if (!ctx) return
+
+    ctx.clearRect(0, 0, 54, 54)
+    ctx.strokeStyle = '#00FF88'
+    ctx.fillStyle = '#00FF88'
+    ctx.lineWidth = 5
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+
+    const line = (x1, y1, x2, y2) => {
+      ctx.beginPath()
+      ctx.moveTo(x1, y1)
+      ctx.lineTo(x2, y2)
+      ctx.stroke()
+    }
+
+    if (maneuver === 'idle') {
+      ctx.fillStyle = '#00E5FF'
+      ctx.beginPath()
+      ctx.arc(27, 27, 8, 0, Math.PI * 2)
+      ctx.fill()
+      return
+    }
+    if (maneuver === 'arrive') {
+      ctx.strokeStyle = '#FFC107'
+      line(15, 10, 15, 46)
+      ctx.fillStyle = '#00FF88'
+      ctx.fillRect(17, 10, 26, 17)
+      return
+    }
+    if (maneuver === 'turn-left') {
+      line(37, 44, 37, 23); line(37, 23, 11, 23); line(11, 23, 21, 13); line(11, 23, 21, 33)
+      return
+    }
+    if (maneuver === 'turn-right') {
+      line(17, 44, 17, 23); line(17, 23, 43, 23); line(43, 23, 33, 13); line(43, 23, 33, 33)
+      return
+    }
+    if (maneuver === 'slight-left') {
+      line(35, 44, 35, 29); line(35, 29, 15, 11); line(15, 11, 29, 11); line(15, 11, 15, 25)
+      return
+    }
+    if (maneuver === 'slight-right') {
+      line(19, 44, 19, 29); line(19, 29, 39, 11); line(39, 11, 25, 11); line(39, 11, 39, 25)
+      return
+    }
+    if (maneuver === 'sharp-left') {
+      line(37, 44, 37, 15); line(37, 15, 13, 37); line(13, 37, 13, 24); line(13, 37, 26, 37)
+      return
+    }
+    if (maneuver === 'sharp-right') {
+      line(17, 44, 17, 15); line(17, 15, 41, 37); line(41, 37, 41, 24); line(41, 37, 28, 37)
+      return
+    }
+    if (maneuver === 'uturn') {
+      line(39, 44, 39, 15); line(39, 15, 15, 15); line(15, 15, 15, 40); line(15, 40, 8, 31); line(15, 40, 23, 31)
+      return
+    }
+    if (maneuver === 'roundabout') {
+      ctx.beginPath()
+      ctx.arc(27, 27, 12, 0, Math.PI * 2)
+      ctx.stroke()
+      line(27, 39, 27, 48); line(27, 15, 27, 6)
+      return
+    }
+
+    // Default straight arrow
+    line(27, 46, 27, 10); line(27, 10, 13, 24); line(27, 10, 41, 24)
+  }
+}

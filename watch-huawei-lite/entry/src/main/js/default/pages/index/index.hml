@@ -1,0 +1,34 @@
+<stack class="root">
+  <!-- 1. FULL-SCREEN AMOLED MAP IMAGE (bottom layer) -->
+  <image class="map-img" src="{{ mapSrc }}" if="{{ mapSrc !== '' }}" />
+
+  <!-- 2. TOP NAVIGATION HEADER (adaptive for Fit 5 Rect & GT Round) -->
+  <div class="{{ isRect ? 'top-hud-rect' : 'top-hud-round' }}" style="border-bottom-color: {{ overspeed ? '#FF3B30' : '#1E344D' }};">
+    <canvas ref="arrowCanvas" class="arrow-canvas"></canvas>
+    <div class="top-text-col">
+      <text class="dist-turn">{{ distTurn }}</text>
+      <text class="street-name">{{ streetName }}</text>
+    </div>
+  </div>
+
+  <!-- 3. SPEED LIMIT ROAD SIGN BADGE ON LEFT SIDE -->
+  <div class="speed-sign" if="{{ speedLimit > 0 }}" style="background-color: {{ overspeed ? '#FFEBEE' : '#FFFFFF' }};">
+    <text class="speed-sign-text" style="color: {{ overspeed ? '#D50000' : '#0B0F14' }};">{{ speedLimit }}</text>
+  </div>
+
+  <!-- 4. FLOATING ZOOM + / - BUTTONS ON RIGHT SIDE -->
+  <div class="zoom-col">
+    <input type="button" class="zoom-btn" value="+" onclick="zoomIn" />
+    <input type="button" class="zoom-btn zoom-btn-gap" value="-" onclick="zoomOut" />
+  </div>
+
+  <!-- 5. BOTTOM TELEMETRY FOOTER (adaptive for Fit 5 Rect & GT Round) -->
+  <div class="{{ isRect ? 'bottom-hud-rect' : 'bottom-hud-round' }}" style="border-top-color: {{ overspeed ? '#FF3B30' : '#1E344D' }};">
+    <div class="metrics-row">
+      <text class="metric-eta">{{ etaText }}</text>
+      <text class="metric-dist">{{ totalDistText }}</text>
+      <text class="metric-speed" style="color: {{ overspeed ? '#FF3B30' : '#FFC107' }};">{{ speedText }}</text>
+    </div>
+    <text class="status-line">{{ statusText }}</text>
+  </div>
+</stack>

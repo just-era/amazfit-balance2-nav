@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "id.amazfit.navcompanion",
+    "vendor": "amazfitnav",
+    "versionCode": 3000000,
+    "versionName": "3.0.0",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}
