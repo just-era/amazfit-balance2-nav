@@ -90,7 +90,17 @@ Cara paling cepat (tanpa Android Studio):
 
 ---
 
-### 2. Install Aplikasi Jam ke Amazfit Balance 2
+### 2. Install Aplikasi Jam (Balance 2 / T-Rex 3 / T-Rex 3 Pro 48mm)
+
+#### Cara Cepat (Scan QR Langsung Tanpa Komputer — Khusus Android Zepp App)
+Aktifkan **Developer Mode** di **Zepp App** (**Profil → Pengaturan → Tentang → ketuk logo Zepp 7×**), lalu masuk ke **Profil → Perangkat Anda → Developer Mode → Scan**, dan arahkan ke QR sesuai tipe jam Anda:
+
+| Amazfit Balance 2 | Amazfit T-Rex 3 | Amazfit T-Rex 3 Pro (48mm) |
+| :---: | :---: | :---: |
+| <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-balance-2.png" width="180" alt="QR Amazfit Balance 2" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-t-rex-3.png" width="180" alt="QR Amazfit T-Rex 3" /> | <img src="https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/qr-t-rex-3-pro.png" width="180" alt="QR Amazfit T-Rex 3 Pro" /> |
+| [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-balance-2.zpk) | [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-t-rex-3.zpk) | [Unduh .zpk](https://raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/amazfit-nav-t-rex-3-pro.zpk) |
+
+#### Cara Alternatif via Komputer (Zeus CLI — Wajib untuk iOS / Jika QR Langsung Ditolak)
 Pastikan **Node.js (v18+)** terpasang di komputer Anda:
 
 ```bash
@@ -101,14 +111,14 @@ npm install -g @zeppos/zeus-cli
 git clone https://github.com/just-era/amazfit-balance2-nav.git
 cd amazfit-balance2-nav/watch-zepp
 
-# 3. Install dependency & jalankan preview QR
+# 3. Install dependency & jalankan preview QR (pilih balance-2, t-rex-3, atau t-rex-3-pro)
 npm install
 zeus preview
 ```
 
 Di HP Anda:
 1. Buka aplikasi **Zepp** → **Profil** → **Pengaturan** → **Tentang** → ketuk logo **Zepp** 7× untuk mengaktifkan **Developer Mode**.
-2. Masuk ke **Profil** → **Amazfit Balance 2** → **Developer Mode** → **Scan**.
+2. Masuk ke **Profil** → **Perangkat Anda** → **Developer Mode** → **Scan**.
 3. Scan QR Code yang muncul di terminal `zeus preview` hingga aplikasi **Amazfit Nav** terpasang di jam.
 
 > **Catatan Penting Developer:** Jangan meng-upgrade `@zeppos/zml` ke versi `0.0.50` — tetap gunakan `"@zeppos/zml": "0.0.43"` di [`watch-zepp/package.json`](watch-zepp/package.json) karena versi lebih baru memiliki bug upstream pada compiler `qjsc` Zepp OS.
