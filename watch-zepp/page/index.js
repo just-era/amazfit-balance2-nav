@@ -1,6 +1,7 @@
 import { BasePage } from '@zeppos/zml/base-page'
 import { createWidget, deleteWidget, widget, align, prop } from '@zos/ui'
 import { rmSync } from '@zos/fs'
+import { getDeviceInfo } from '@zos/device'
 import {
   setPageBrightTime,
   resetPageBrightTime,
@@ -8,6 +9,19 @@ import {
   resetDropWristScreenOff
 } from '@zos/display'
 import { Vibrator } from '@zos/sensor'
+
+let SCREEN_W = 480
+let SCREEN_H = 480
+try {
+  const info = getDeviceInfo()
+  if (info && info.width > 0) SCREEN_W = info.width
+  if (info && info.height > 0) SCREEN_H = info.height
+} catch (e) {}
+
+const IS_SQUARE = SCREEN_W !== SCREEN_H
+function s(v) {
+  return Math.round((v * SCREEN_W) / 480)
+}
 
 function formatDistance(meters) {
   if (meters === null || meters === undefined || isNaN(meters)) return '--'
@@ -32,82 +46,83 @@ function formatEta(seconds) {
 
 function drawManeuverIcon(canvas, maneuver) {
   if (!canvas) return
-  canvas.clear({ x: 0, y: 0, w: 54, h: 54 })
+  const sz = s(54)
+  canvas.clear({ x: 0, y: 0, w: sz, h: sz })
 
   const GREEN = 0x00ff88
   const YELLOW = 0xffc107
-  canvas.setPaint({ color: GREEN, line_width: 6 })
+  canvas.setPaint({ color: GREEN, line_width: Math.max(4, s(6)) })
 
   if (maneuver === 'idle') {
-    canvas.drawCircle({ center_x: 27, center_y: 27, radius: 8, color: 0x00e5ff })
+    canvas.drawCircle({ center_x: s(27), center_y: s(27), radius: s(8), color: 0x00e5ff })
     return
   }
   if (maneuver === 'arrive') {
-    canvas.setPaint({ color: YELLOW, line_width: 5 })
-    canvas.drawLine({ x1: 15, y1: 10, x2: 15, y2: 46, color: YELLOW })
-    canvas.drawRect({ x1: 17, y1: 10, x2: 43, y2: 27, color: GREEN })
+    canvas.setPaint({ color: YELLOW, line_width: Math.max(3, s(5)) })
+    canvas.drawLine({ x1: s(15), y1: s(10), x2: s(15), y2: s(46), color: YELLOW })
+    canvas.drawRect({ x1: s(17), y1: s(10), x2: s(43), y2: s(27), color: GREEN })
     return
   }
   if (maneuver === 'turn-left') {
-    canvas.drawLine({ x1: 37, y1: 44, x2: 37, y2: 23, color: GREEN })
-    canvas.drawLine({ x1: 37, y1: 23, x2: 11, y2: 23, color: GREEN })
-    canvas.drawLine({ x1: 11, y1: 23, x2: 21, y2: 13, color: GREEN })
-    canvas.drawLine({ x1: 11, y1: 23, x2: 21, y2: 33, color: GREEN })
+    canvas.drawLine({ x1: s(37), y1: s(44), x2: s(37), y2: s(23), color: GREEN })
+    canvas.drawLine({ x1: s(37), y1: s(23), x2: s(11), y2: s(23), color: GREEN })
+    canvas.drawLine({ x1: s(11), y1: s(23), x2: s(21), y2: s(13), color: GREEN })
+    canvas.drawLine({ x1: s(11), y1: s(23), x2: s(21), y2: s(33), color: GREEN })
     return
   }
   if (maneuver === 'turn-right') {
-    canvas.drawLine({ x1: 17, y1: 44, x2: 17, y2: 23, color: GREEN })
-    canvas.drawLine({ x1: 17, y1: 23, x2: 43, y2: 23, color: GREEN })
-    canvas.drawLine({ x1: 43, y1: 23, x2: 33, y2: 13, color: GREEN })
-    canvas.drawLine({ x1: 43, y1: 23, x2: 33, y2: 33, color: GREEN })
+    canvas.drawLine({ x1: s(17), y1: s(44), x2: s(17), y2: s(23), color: GREEN })
+    canvas.drawLine({ x1: s(17), y1: s(23), x2: s(43), y2: s(23), color: GREEN })
+    canvas.drawLine({ x1: s(43), y1: s(23), x2: s(33), y2: s(13), color: GREEN })
+    canvas.drawLine({ x1: s(43), y1: s(23), x2: s(33), y2: s(33), color: GREEN })
     return
   }
   if (maneuver === 'slight-left') {
-    canvas.drawLine({ x1: 35, y1: 44, x2: 35, y2: 29, color: GREEN })
-    canvas.drawLine({ x1: 35, y1: 29, x2: 15, y2: 11, color: GREEN })
-    canvas.drawLine({ x1: 15, y1: 11, x2: 29, y2: 11, color: GREEN })
-    canvas.drawLine({ x1: 15, y1: 11, x2: 15, y2: 25, color: GREEN })
+    canvas.drawLine({ x1: s(35), y1: s(44), x2: s(35), y2: s(29), color: GREEN })
+    canvas.drawLine({ x1: s(35), y1: s(29), x2: s(15), y2: s(11), color: GREEN })
+    canvas.drawLine({ x1: s(15), y1: s(11), x2: s(29), y2: s(11), color: GREEN })
+    canvas.drawLine({ x1: s(15), y1: s(11), x2: s(15), y2: s(25), color: GREEN })
     return
   }
   if (maneuver === 'slight-right') {
-    canvas.drawLine({ x1: 19, y1: 44, x2: 19, y2: 29, color: GREEN })
-    canvas.drawLine({ x1: 19, y1: 29, x2: 39, y2: 11, color: GREEN })
-    canvas.drawLine({ x1: 39, y1: 11, x2: 25, y2: 11, color: GREEN })
-    canvas.drawLine({ x1: 39, y1: 11, x2: 39, y2: 25, color: GREEN })
+    canvas.drawLine({ x1: s(19), y1: s(44), x2: s(19), y2: s(29), color: GREEN })
+    canvas.drawLine({ x1: s(19), y1: s(29), x2: s(39), y2: s(11), color: GREEN })
+    canvas.drawLine({ x1: s(39), y1: s(11), x2: s(25), y2: s(11), color: GREEN })
+    canvas.drawLine({ x1: s(39), y1: s(11), x2: s(39), y2: s(25), color: GREEN })
     return
   }
   if (maneuver === 'sharp-left') {
-    canvas.drawLine({ x1: 37, y1: 44, x2: 37, y2: 15, color: GREEN })
-    canvas.drawLine({ x1: 37, y1: 15, x2: 13, y2: 37, color: GREEN })
-    canvas.drawLine({ x1: 13, y1: 37, x2: 13, y2: 24, color: GREEN })
-    canvas.drawLine({ x1: 13, y1: 37, x2: 26, y2: 37, color: GREEN })
+    canvas.drawLine({ x1: s(37), y1: s(44), x2: s(37), y2: s(15), color: GREEN })
+    canvas.drawLine({ x1: s(37), y1: s(15), x2: s(13), y2: s(37), color: GREEN })
+    canvas.drawLine({ x1: s(13), y1: s(37), x2: s(13), y2: s(24), color: GREEN })
+    canvas.drawLine({ x1: s(13), y1: s(37), x2: s(26), y2: s(37), color: GREEN })
     return
   }
   if (maneuver === 'sharp-right') {
-    canvas.drawLine({ x1: 17, y1: 44, x2: 17, y2: 15, color: GREEN })
-    canvas.drawLine({ x1: 17, y1: 15, x2: 41, y2: 37, color: GREEN })
-    canvas.drawLine({ x1: 41, y1: 37, x2: 41, y2: 24, color: GREEN })
-    canvas.drawLine({ x1: 41, y1: 37, x2: 28, y2: 37, color: GREEN })
+    canvas.drawLine({ x1: s(17), y1: s(44), x2: s(17), y2: s(15), color: GREEN })
+    canvas.drawLine({ x1: s(17), y1: s(15), x2: s(41), y2: s(37), color: GREEN })
+    canvas.drawLine({ x1: s(41), y1: s(37), x2: s(41), y2: s(24), color: GREEN })
+    canvas.drawLine({ x1: s(41), y1: s(37), x2: s(28), y2: s(37), color: GREEN })
     return
   }
   if (maneuver === 'uturn') {
-    canvas.drawLine({ x1: 39, y1: 44, x2: 39, y2: 15, color: GREEN })
-    canvas.drawLine({ x1: 39, y1: 15, x2: 15, y2: 15, color: GREEN })
-    canvas.drawLine({ x1: 15, y1: 15, x2: 15, y2: 40, color: GREEN })
-    canvas.drawLine({ x1: 15, y1: 40, x2: 8, y2: 31, color: GREEN })
-    canvas.drawLine({ x1: 15, y1: 40, x2: 23, y2: 31, color: GREEN })
+    canvas.drawLine({ x1: s(39), y1: s(44), x2: s(39), y2: s(15), color: GREEN })
+    canvas.drawLine({ x1: s(39), y1: s(15), x2: s(15), y2: s(15), color: GREEN })
+    canvas.drawLine({ x1: s(15), y1: s(15), x2: s(15), y2: s(40), color: GREEN })
+    canvas.drawLine({ x1: s(15), y1: s(40), x2: s(8), y2: s(31), color: GREEN })
+    canvas.drawLine({ x1: s(15), y1: s(40), x2: s(23), y2: s(31), color: GREEN })
     return
   }
   if (maneuver === 'roundabout') {
-    canvas.strokeCircle({ center_x: 27, center_y: 27, radius: 12, color: GREEN })
-    canvas.drawLine({ x1: 27, y1: 39, x2: 27, y2: 48, color: GREEN })
-    canvas.drawLine({ x1: 27, y1: 15, x2: 27, y2: 6, color: GREEN })
+    canvas.strokeCircle({ center_x: s(27), center_y: s(27), radius: s(12), color: GREEN })
+    canvas.drawLine({ x1: s(27), y1: s(39), x2: s(27), y2: s(48), color: GREEN })
+    canvas.drawLine({ x1: s(27), y1: s(15), x2: s(27), y2: s(6), color: GREEN })
     return
   }
 
-  canvas.drawLine({ x1: 27, y1: 46, x2: 27, y2: 10, color: GREEN })
-  canvas.drawLine({ x1: 27, y1: 10, x2: 13, y2: 24, color: GREEN })
-  canvas.drawLine({ x1: 27, y1: 10, x2: 41, y2: 24, color: GREEN })
+  canvas.drawLine({ x1: s(27), y1: s(46), x2: s(27), y2: s(10), color: GREEN })
+  canvas.drawLine({ x1: s(27), y1: s(10), x2: s(13), y2: s(24), color: GREEN })
+  canvas.drawLine({ x1: s(27), y1: s(10), x2: s(41), y2: s(24), color: GREEN })
 }
 
 Page(
@@ -144,21 +159,28 @@ Page(
     },
 
     build() {
+      const headerH = s(120)
+      const footerH = s(110)
+      const footerY = SCREEN_H - footerH
+      const midY = Math.round((headerH + footerY) / 2)
+      const signSz = s(56)
+      const zoomSz = s(52)
+
       // 1. Base background
       createWidget(widget.FILL_RECT, {
         x: 0,
         y: 0,
-        w: 480,
-        h: 480,
+        w: SCREEN_W,
+        h: SCREEN_H,
         color: 0x0d1520
       })
 
-      // 2. FULL-SCREEN 480x480 map image (bottom Z-layer)
+      // 2. FULL-SCREEN map image (bottom Z-layer)
       this.state.widgets.mapImg = createWidget(widget.IMG, {
         x: 0,
         y: 0,
-        w: 480,
-        h: 480,
+        w: SCREEN_W,
+        h: SCREEN_H,
         auto_scale: true,
         src: 'map_bg.png'
       })
@@ -167,90 +189,95 @@ Page(
       this.state.widgets.canvas = createWidget(widget.CANVAS, {
         x: 0,
         y: 0,
-        w: 480,
-        h: 480
+        w: SCREEN_W,
+        h: SCREEN_H
       })
 
-      // 4. EDGE-TO-EDGE CURVED TOP HEADER (fits 480x480 round bezel with ZERO clipped corners)
+      // 4. EDGE-TO-EDGE TOP HEADER (fits round & square bezels seamlessly)
       createWidget(widget.FILL_RECT, {
         x: 0,
         y: 0,
-        w: 480,
-        h: 120,
+        w: SCREEN_W,
+        h: headerH,
         color: 0x0b121c,
         alpha: 236
       })
       this.state.widgets.topDivider = createWidget(widget.FILL_RECT, {
         x: 0,
-        y: 120,
-        w: 480,
+        y: headerH,
+        w: SCREEN_W,
         h: 3,
         color: 0x1e344d
       })
 
-      // Safe circular top zone: x=106..374, y=26..112
+      const arrowX = IS_SQUARE ? s(36) : s(108)
+      const textX = IS_SQUARE ? s(106) : s(170)
+      const textW = IS_SQUARE ? SCREEN_W - textX - s(20) : s(205)
+
       this.state.widgets.arrowCanvas = createWidget(widget.CANVAS, {
-        x: 108,
-        y: 36,
-        w: 54,
-        h: 54
+        x: arrowX,
+        y: s(36),
+        w: s(54),
+        h: s(54)
       })
       drawManeuverIcon(this.state.widgets.arrowCanvas, 'idle')
 
       this.state.widgets.distTurn = createWidget(widget.TEXT, {
-        x: 170,
-        y: 26,
-        w: 205,
-        h: 46,
+        x: textX,
+        y: s(26),
+        w: textW,
+        h: s(46),
         color: 0xffffff,
-        text_size: 36,
+        text_size: s(36),
         align_h: align.LEFT,
         align_v: align.CENTER_V,
         text: 'Siap'
       })
 
       this.state.widgets.street = createWidget(widget.TEXT, {
-        x: 170,
-        y: 72,
-        w: 205,
-        h: 34,
+        x: textX,
+        y: s(72),
+        w: textW,
+        h: s(34),
         color: 0x9fb3c8,
-        text_size: 21,
+        text_size: s(21),
         align_h: align.LEFT,
         align_v: align.CENTER_V,
         text: 'Buka app Android'
       })
 
-      // 4b. SPEED LIMIT ROAD SIGN BADGE ON LEFT SIDE OF MAP (symmetrical with + / - buttons)
+      // 4b. SPEED LIMIT ROAD SIGN BADGE ON LEFT SIDE OF MAP
+      const signY = midY - Math.round(signSz / 2)
       this.state.widgets.speedSignCanvas = createWidget(widget.CANVAS, {
-        x: 18,
-        y: 214,
-        w: 56,
-        h: 56
+        x: s(18),
+        y: signY,
+        w: signSz,
+        h: signSz
       })
       this.state.widgets.speedSignText = createWidget(widget.TEXT, {
-        x: 18,
-        y: 214,
-        w: 56,
-        h: 56,
+        x: s(18),
+        y: signY,
+        w: signSz,
+        h: signSz,
         color: 0x0b0f14,
-        text_size: 22,
+        text_size: s(22),
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text: ''
       })
 
       // 5. FLOATING ZOOM + / - BUTTONS ON RIGHT SIDE OF MAP
+      const zoomX = SCREEN_W - s(18) - zoomSz
       createWidget(widget.BUTTON, {
-        x: 410,
-        y: 184,
-        w: 52,
-        h: 52,
-        radius: 26,
+        x: zoomX,
+        y: midY - zoomSz - s(6),
+        w: zoomSz,
+        h: zoomSz,
+        radius: Math.round(zoomSz / 2),
         normal_color: 0x0b121c,
         press_color: 0x00a8ff,
         color: 0xffffff,
-        text_size: 30,
+        text_size: s(30),
         text: '+',
         click_func: () => {
           if (this.state.zoom < 18) {
@@ -265,15 +292,15 @@ Page(
       })
 
       createWidget(widget.BUTTON, {
-        x: 410,
-        y: 248,
-        w: 52,
-        h: 52,
-        radius: 26,
+        x: zoomX,
+        y: midY + s(6),
+        w: zoomSz,
+        h: zoomSz,
+        radius: Math.round(zoomSz / 2),
         normal_color: 0x0b121c,
         press_color: 0x00a8ff,
         color: 0xffffff,
-        text_size: 30,
+        text_size: s(30),
         text: '-',
         click_func: () => {
           if (this.state.zoom > 14) {
@@ -287,68 +314,70 @@ Page(
         }
       })
 
-      // 6. EDGE-TO-EDGE CURVED BOTTOM TELEMETRY FOOTER (fits round bezel seamlessly)
+      // 6. EDGE-TO-EDGE BOTTOM TELEMETRY FOOTER
       this.state.widgets.bottomDivider = createWidget(widget.FILL_RECT, {
         x: 0,
-        y: 367,
-        w: 480,
+        y: footerY - 3,
+        w: SCREEN_W,
         h: 3,
         color: 0x1e344d
       })
       createWidget(widget.FILL_RECT, {
         x: 0,
-        y: 370,
-        w: 480,
-        h: 110,
+        y: footerY,
+        w: SCREEN_W,
+        h: footerH,
         color: 0x0b121c,
         alpha: 236
       })
 
-      // Safe circular bottom row: x=84..396, y=378..418
+      const sidePad = IS_SQUARE ? s(18) : s(84)
+      const colW = Math.floor((SCREEN_W - sidePad * 2) / 3)
+      const rowY = footerY + s(10)
+
       this.state.widgets.eta = createWidget(widget.TEXT, {
-        x: 84,
-        y: 380,
-        w: 104,
-        h: 36,
+        x: sidePad,
+        y: rowY,
+        w: colW,
+        h: s(36),
         color: 0x00e5ff,
-        text_size: 24,
+        text_size: s(24),
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text: '-- mnt'
       })
 
       this.state.widgets.totalDist = createWidget(widget.TEXT, {
-        x: 188,
-        y: 380,
-        w: 104,
-        h: 36,
+        x: sidePad + colW,
+        y: rowY,
+        w: colW,
+        h: s(36),
         color: 0xffffff,
-        text_size: 24,
+        text_size: s(24),
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text: '-- km'
       })
 
       this.state.widgets.speed = createWidget(widget.TEXT, {
-        x: 292,
-        y: 380,
-        w: 104,
-        h: 36,
+        x: sidePad + colW * 2,
+        y: rowY,
+        w: colW,
+        h: s(36),
         color: 0xffc107,
-        text_size: 24,
+        text_size: s(24),
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text: '0 km/j'
       })
 
-      // Vehicle + Arrival time / Connection status inside bottom curve (y=420..448)
       this.state.widgets.status = createWidget(widget.TEXT, {
-        x: 110,
-        y: 420,
-        w: 260,
-        h: 26,
+        x: IS_SQUARE ? s(24) : s(110),
+        y: footerY + s(50),
+        w: IS_SQUARE ? SCREEN_W - s(48) : s(260),
+        h: s(26),
         color: 0x829ab1,
-        text_size: 18,
+        text_size: s(18),
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text: 'Menghubungkan...'
@@ -382,7 +411,7 @@ Page(
       // Permanently clear and DELETE the fallback vector canvas so no ghost circle/line remains!
       if (this.state.widgets.canvas) {
         try {
-          this.state.widgets.canvas.clear({ x: 0, y: 0, w: 480, h: 480 })
+          this.state.widgets.canvas.clear({ x: 0, y: 0, w: SCREEN_W, h: SCREEN_H })
           deleteWidget(this.state.widgets.canvas)
         } catch (e) {}
         this.state.widgets.canvas = null
@@ -392,8 +421,8 @@ Page(
         this.state.widgets.mapImg.setProperty(prop.MORE, {
           x: 0,
           y: 0,
-          w: 480,
-          h: 480,
+          w: SCREEN_W,
+          h: SCREEN_H,
           auto_scale: true,
           src: filePath
         })
@@ -511,22 +540,24 @@ Page(
       const limit = typeof nav.speedLimit === 'number' ? nav.speedLimit : 0
       const overspeed = Boolean(nav.overspeed && limit > 0)
       const signKey = limit + '_' + (overspeed ? '1' : '0')
+      const signSz = s(56)
+      const half = Math.round(signSz / 2)
 
       if (this.state.lastSpeedSignKey !== signKey) {
         this.state.lastSpeedSignKey = signKey
         if (w.speedSignCanvas && w.speedSignText) {
-          w.speedSignCanvas.clear({ x: 0, y: 0, w: 56, h: 56 })
+          w.speedSignCanvas.clear({ x: 0, y: 0, w: signSz, h: signSz })
           if (limit > 0) {
             w.speedSignCanvas.drawCircle({
-              center_x: 28,
-              center_y: 28,
-              radius: 26,
+              center_x: half,
+              center_y: half,
+              radius: s(26),
               color: 0xe53935
             })
             w.speedSignCanvas.drawCircle({
-              center_x: 28,
-              center_y: 28,
-              radius: 20,
+              center_x: half,
+              center_y: half,
+              radius: s(20),
               color: overspeed ? 0xffebee : 0xffffff
             })
             w.speedSignText.setProperty(prop.MORE, {
@@ -558,24 +589,23 @@ Page(
       const canvas = this.state.widgets.canvas
       if (!canvas || this.state.hasRealMap) return
 
-      const W = 480
-      const H = 480
-      const cx = 240
-      const cy = 278
+      const cx = Math.round(SCREEN_W / 2)
+      const cy = Math.round(SCREEN_H * 0.58)
+      const scale = (SCREEN_W / 480) * 1.4
 
-      canvas.clear({ x: 0, y: 0, w: W, h: H })
+      canvas.clear({ x: 0, y: 0, w: SCREEN_W, h: SCREEN_H })
 
       if (points && points.length >= 2) {
-        canvas.setPaint({ color: 0x00e5ff, line_width: 8 })
+        canvas.setPaint({ color: 0x00e5ff, line_width: Math.max(5, s(8)) })
         for (let i = 0; i < points.length - 1; i++) {
           const p1 = points[i]
           const p2 = points[i + 1]
           if (!p1 || !p2 || p1.length < 2 || p2.length < 2) continue
           canvas.drawLine({
-            x1: Math.round(cx + p1[0] * 1.4),
-            y1: Math.round(cy + p1[1] * 1.4),
-            x2: Math.round(cx + p2[0] * 1.4),
-            y2: Math.round(cy + p2[1] * 1.4),
+            x1: Math.round(cx + p1[0] * scale),
+            y1: Math.round(cy + p1[1] * scale),
+            x2: Math.round(cx + p2[0] * scale),
+            y2: Math.round(cy + p2[1] * scale),
             color: 0x00e5ff
           })
         }
@@ -585,13 +615,13 @@ Page(
       canvas.drawCircle({
         center_x: cx,
         center_y: cy,
-        radius: 10,
+        radius: s(10),
         color: 0x00ff88
       })
       canvas.strokeCircle({
         center_x: cx,
         center_y: cy,
-        radius: 14,
+        radius: s(14),
         color: 0xffffff
       })
     },

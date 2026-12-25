@@ -65,6 +65,20 @@ jobs:
               10551552: "t-rex-3-pro",
               10551553: "t-rex-3-pro",
               10551555: "t-rex-3-pro",
+              8126720: "cheetah-pro",
+              8126721: "cheetah-pro",
+              8126727: "cheetah-pro",
+              8192256: "cheetah-round",
+              8192257: "cheetah-round",
+              8257792: "cheetah-square",
+              8257793: "cheetah-square",
+              11010304: "cheetah-2-pro",
+              11010305: "cheetah-2-pro",
+              11010307: "cheetah-2-pro",
+              9961728: "cheetah-2-ultra",
+              9961729: "cheetah-2-ultra",
+              9978112: "cheetah-2-ultra",
+              9978113: "cheetah-2-ultra",
           }
 
           extracted = {}
@@ -93,12 +107,14 @@ jobs:
 
                   if not target:
                       lower = name.lower()
-                      if "t-rex-3-pro" in lower:
-                          target = "t-rex-3-pro"
-                      elif "t-rex-3" in lower:
-                          target = "t-rex-3"
-                      elif "balance-2" in lower:
-                          target = "balance-2"
+                      for cand in [
+                          "t-rex-3-pro", "t-rex-3", "balance-2",
+                          "cheetah-2-ultra", "cheetah-2-pro",
+                          "cheetah-pro", "cheetah-round", "cheetah-square"
+                      ]:
+                          if cand in lower:
+                              target = cand
+                              break
 
                   if target:
                       out_zpk = f"out-watch/dist/amazfit-nav-{target}.zpk"
@@ -107,7 +123,8 @@ jobs:
                       extracted[target] = out_zpk
                       print(f"Extracted {target} -> {out_zpk} ({len(zpk_bytes)} bytes)")
 
-          assert "t-rex-3" in extracted, f"Missing t-rex-3 zpk! Got: {list(extracted.keys())}"
+          for req in ["balance-2", "t-rex-3", "cheetah-pro", "cheetah-round", "cheetah-square"]:
+              assert req in extracted, f"Missing {req} zpk! Got: {list(extracted.keys())}"
 
           base_raw = "raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist"
           for target in extracted:

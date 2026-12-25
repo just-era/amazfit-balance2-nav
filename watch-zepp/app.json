@@ -5,12 +5,12 @@
     "appName": "Amazfit Nav",
     "appType": "app",
     "version": {
-      "code": 3,
-      "name": "2.5.0"
+      "code": 4,
+      "name": "2.5.1"
     },
     "icon": "icon.png",
     "vender": "community",
-    "description": "Free turn-by-turn navigation, offline map & speed limit alerts for Amazfit Balance 2"
+    "description": "Free turn-by-turn navigation, offline map & speed limit alerts for Amazfit Balance 2, T-Rex 3, and Cheetah series"
   },
   "permissions": [
     "data:os.device.info",
@@ -101,6 +101,137 @@
         {
           "name": "t-rex-3-pro-2",
           "deviceSource": 10551555
+        }
+      ],
+      "designWidth": 480
+    },
+    "cheetah-pro": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "cheetah-pro",
+          "deviceSource": 8126720
+        },
+        {
+          "name": "cheetah-pro-1",
+          "deviceSource": 8126721
+        },
+        {
+          "name": "cheetah-pro-2",
+          "deviceSource": 8126727
+        }
+      ],
+      "designWidth": 480
+    },
+    "cheetah-round": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "cheetah-round",
+          "deviceSource": 8192256
+        },
+        {
+          "name": "cheetah-round-1",
+          "deviceSource": 8192257
+        }
+      ],
+      "designWidth": 454
+    },
+    "cheetah-square": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "cheetah-square",
+          "deviceSource": 8257792
+        },
+        {
+          "name": "cheetah-square-1",
+          "deviceSource": 8257793
+        }
+      ],
+      "designWidth": 390
+    },
+    "cheetah-2-pro": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "cheetah-2-pro",
+          "deviceSource": 11010304
+        },
+        {
+          "name": "cheetah-2-pro-1",
+          "deviceSource": 11010305
+        },
+        {
+          "name": "cheetah-2-pro-2",
+          "deviceSource": 11010307
+        }
+      ],
+      "designWidth": 466
+    },
+    "cheetah-2-ultra": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "cheetah-2-ultra",
+          "deviceSource": 9961728
+        },
+        {
+          "name": "cheetah-2-ultra-1",
+          "deviceSource": 9961729
+        },
+        {
+          "name": "cheetah-2-ultra-2",
+          "deviceSource": 9978112
+        },
+        {
+          "name": "cheetah-2-ultra-3",
+          "deviceSource": 9978113
         }
       ],
       "designWidth": 480
