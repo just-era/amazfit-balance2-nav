@@ -48,7 +48,7 @@ import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.MapTileProviderBasic
-import org.osmdroid.tileprovider.modules.NetworkAvailablityCheck
+import org.osmdroid.tileprovider.modules.INetworkAvailablityCheck
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.tileprovider.util.SimpleRegisterReceiver
 import org.osmdroid.util.BoundingBox
@@ -264,10 +264,16 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 return "$baseUrl$z/$x/$y$mImageFilenameEnding"
             }
         }
-        val loopbackAlwaysUp = object : NetworkAvailablityCheck(this) {
+        val loopbackAlwaysUp = object : INetworkAvailablityCheck {
             override fun getNetworkAvailable(): Boolean = true
+            override fun getWiFiNetworkAvailable(): Boolean = true
+            override fun getCellularDataNetworkAvailable(): Boolean = true
+            @Deprecated("Deprecated in osmdroid")
+            override fun getRouteToPathExists(hostAddress: Int): Boolean = true
         }
-        mapView.tileProvider = MapTileProviderBasic(SimpleRegisterReceiver(this), loopbackAlwaysUp, localTileSource)
+        mapView.setTileProvider(
+            MapTileProviderBasic(SimpleRegisterReceiver(this), loopbackAlwaysUp, localTileSource, this, null)
+        )
         mapView.setTileSource(localTileSource)
         mapView.setUseDataConnection(true)
         applyMapTheme()
