@@ -22,7 +22,7 @@ object NavLocalServer {
     @Volatile var onZoomRequested: ((Int) -> Unit)? = null
 
     private val currentJson = AtomicReference(
-        """{"active":false,"maneuver":"straight","distanceToTurn":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"streetName":"","nextStreet":"","vehicle":"Mobil","arrivalTime":"","zoom":16,"heading":0,"mapSeq":0,"routePoints":[]}"""
+        """{"active":false,"maneuver":"straight","distanceToTurn":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"speedLimit":0,"overspeed":false,"streetName":"","nextStreet":"","vehicle":"Motor","arrivalTime":"","zoom":16,"heading":0,"mapSeq":0,"routePoints":[]}"""
     )
 
     fun updatePayload(json: String) {
@@ -47,7 +47,7 @@ object NavLocalServer {
             try {
                 val ss = ServerSocket().apply {
                     reuseAddress = true
-                    bind(InetSocketAddress("127.0.0.1", PORT), 16)
+                    bind(InetSocketAddress("127.0.0.1", PORT), 32)
                 }
                 serverSocket = ss
 
@@ -60,7 +60,7 @@ object NavLocalServer {
                     thread(isDaemon = true) {
                         client.use { socket ->
                             try {
-                                socket.soTimeout = 4000
+                                socket.soTimeout = 5000
                                 val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
                                 val requestLine = reader.readLine() ?: return@use
                                 val path = requestLine.split(" ").getOrNull(1) ?: "/nav"
@@ -70,51 +70,40 @@ object NavLocalServer {
                                     line = reader.readLine()
                                 }
 
-                                lastRequestMs.set(System.currentTimeMillis())
-
-                                // Check optional watch zoom request: /nav?zoom=17
-                                if (path.contains("zoom=")) {
-                                    val zStr = path.substringAfter("zoom=").substringBefore("&")
-                                    zStr.toIntOrNull()?.let { z ->
-                                        if (z in 14..18) {
-                                            onZoomRequested?.invoke(z)
-                                        }
-                                    }
-                                }
-
                                 val out: OutputStream = socket.getOutputStream()
-                                if (path.startsWith("/map.png")) {
-                                    val png = currentMapPng.get()
-                                    if (png != null) {
-                                        val header = buildString {
-                                            append("HTTP/1.1 200 OK\r\n")
-                                            append("Content-Type: image/png\r\n")
-                                            append("Access-Control-Allow-Origin: *\r\n")
-                                            append("Cache-Control: no-store\r\n")
-                                            append("Content-Length: ${png.size}\r\n")
-                                            append("Connection: close\r\n\r\n")
-                                        }.toByteArray(Charsets.UTF_8)
-                                        out.write(header)
-                                        out.write(png)
-                                    } else {
-                                        val header = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                                            .toByteArray(Charsets.UTF_8)
-                                        out.write(header)
+
+                                when {
+                                    // Shared offline-capable tile endpoint for phone osmdroid map
+                                    path.startsWith("/tile/") -> {
+                                        val clean = path.removePrefix("/tile/").substringBefore("?").removeSuffix(".png")
+                                        val parts = clean.split("/")
+                                        val z = parts.getOrNull(0)?.toIntOrNull()
+                                        val x = parts.getOrNull(1)?.toIntOrNull()
+                                        val y = parts.getOrNull(2)?.toIntOrNull()
+                                        val png = if (z != null && x != null && y != null) {
+                                            NavMapRenderer.getOrFetchTileBytes(z, x, y, allowNetwork = true)
+                                        } else null
+                                        writeBinaryResponse(out, png, "image/png")
                                     }
-                                    out.flush()
-                                } else {
-                                    val body = currentJson.get().toByteArray(Charsets.UTF_8)
-                                    val header = buildString {
-                                        append("HTTP/1.1 200 OK\r\n")
-                                        append("Content-Type: application/json; charset=utf-8\r\n")
-                                        append("Access-Control-Allow-Origin: *\r\n")
-                                        append("Cache-Control: no-store\r\n")
-                                        append("Content-Length: ${body.size}\r\n")
-                                        append("Connection: close\r\n\r\n")
-                                    }.toByteArray(Charsets.UTF_8)
-                                    out.write(header)
-                                    out.write(body)
-                                    out.flush()
+
+                                    // Rendered watch map PNG endpoint
+                                    path.startsWith("/map.png") -> {
+                                        lastRequestMs.set(System.currentTimeMillis())
+                                        writeBinaryResponse(out, currentMapPng.get(), "image/png")
+                                    }
+
+                                    // Watch telemetry JSON endpoint
+                                    else -> {
+                                        lastRequestMs.set(System.currentTimeMillis())
+                                        if (path.contains("zoom=")) {
+                                            val zStr = path.substringAfter("zoom=").substringBefore("&")
+                                            zStr.toIntOrNull()?.let { z ->
+                                                if (z in 14..18) onZoomRequested?.invoke(z)
+                                            }
+                                        }
+                                        val body = currentJson.get().toByteArray(Charsets.UTF_8)
+                                        writeBinaryResponse(out, body, "application/json; charset=utf-8")
+                                    }
                                 }
                             } catch (_: Exception) {
                             }
@@ -125,6 +114,25 @@ object NavLocalServer {
                 running.set(false)
             }
         }
+    }
+
+    private fun writeBinaryResponse(out: OutputStream, bytes: ByteArray?, contentType: String) {
+        if (bytes == null) {
+            out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.UTF_8))
+            out.flush()
+            return
+        }
+        val header = buildString {
+            append("HTTP/1.1 200 OK\r\n")
+            append("Content-Type: $contentType\r\n")
+            append("Access-Control-Allow-Origin: *\r\n")
+            append("Cache-Control: no-store\r\n")
+            append("Content-Length: ${bytes.size}\r\n")
+            append("Connection: close\r\n\r\n")
+        }.toByteArray(Charsets.UTF_8)
+        out.write(header)
+        out.write(bytes)
+        out.flush()
     }
 
     fun stop() {

@@ -5,13 +5,13 @@
     android:layout_height="match_parent"
     android:background="#0D1520">
 
-    <!-- FULL-SCREEN INTERACTIVE MAP -->
+    <!-- FULL-SCREEN INTERACTIVE MAP (backed by shared offline cache) -->
     <org.osmdroid.views.MapView
         android:id="@+id/mapView"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- TOP OVERLAY CONTAINER (respects status bar inset) -->
+    <!-- TOP OVERLAY CONTAINER -->
     <LinearLayout
         android:id="@+id/topOverlay"
         android:layout_width="match_parent"
@@ -21,7 +21,7 @@
         android:paddingHorizontal="12dp"
         android:paddingTop="8dp">
 
-        <!-- 1. GOOGLE MAPS-STYLE FLOATING SEARCH BAR -->
+        <!-- 1. FLOATING SEARCH BAR -->
         <LinearLayout
             android:id="@+id/searchCard"
             android:layout_width="match_parent"
@@ -75,18 +75,67 @@
                     android:background="@drawable/bg_chip_active" />
             </LinearLayout>
 
-            <!-- Live Autocomplete Results List -->
             <ListView
                 android:id="@+id/lvSuggestions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:maxHeight="260dp"
+                android:maxHeight="250dp"
                 android:divider="#243B53"
                 android:dividerHeight="1dp"
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- 2. ACTIVE NAVIGATION TURN BANNER (shown during live nav) -->
+        <!-- 1b. QUICK FAVORITE SHORTCUTS (Rumah / Kantor / Favorit) -->
+        <LinearLayout
+            android:id="@+id/quickPlacesBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnQuickHome"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:paddingHorizontal="12dp"
+                android:gravity="center"
+                android:text="🏠 Rumah"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_floating_card"
+                android:elevation="4dp" />
+
+            <TextView
+                android:id="@+id/btnQuickWork"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:paddingHorizontal="12dp"
+                android:gravity="center"
+                android:text="🏢 Kantor"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_floating_card"
+                android:elevation="4dp" />
+
+            <TextView
+                android:id="@+id/btnQuickFavs"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:paddingHorizontal="12dp"
+                android:gravity="center"
+                android:text="⭐ Favorit"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_floating_card"
+                android:elevation="4dp" />
+        </LinearLayout>
+
+        <!-- 2. ACTIVE NAVIGATION TURN BANNER -->
         <LinearLayout
             android:id="@+id/navTopBanner"
             android:layout_width="match_parent"
@@ -137,10 +186,23 @@
             </LinearLayout>
 
             <TextView
+                android:id="@+id/tvPhoneSpeedLimit"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="6dp"
+                android:gravity="center"
+                android:text="60"
+                android:textColor="#0B0F14"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_speed_sign"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/btnVoiceToggle"
                 android:layout_width="42dp"
                 android:layout_height="42dp"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:gravity="center"
                 android:text="🔊"
                 android:textSize="18sp"
@@ -148,7 +210,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- RIGHT FLOATING MAP CONTROLS (Theme, My Location, Guide) -->
+    <!-- RIGHT FLOATING MAP CONTROLS (Theme, My Location, Settings/Offline/GTR1, Guide) -->
     <LinearLayout
         android:id="@+id/rightControls"
         android:layout_width="wrap_content"
@@ -179,6 +241,17 @@
             android:elevation="6dp" />
 
         <TextView
+            android:id="@+id/btnSettings"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="⚙️"
+            android:textSize="18sp"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="6dp" />
+
+        <TextView
             android:id="@+id/btnGuide"
             android:layout_width="46dp"
             android:layout_height="46dp"
@@ -192,7 +265,7 @@
             android:elevation="6dp" />
     </LinearLayout>
 
-    <!-- BOTTOM OVERLAY CONTAINER (respects navigation bar inset) -->
+    <!-- BOTTOM OVERLAY CONTAINER -->
     <LinearLayout
         android:id="@+id/bottomOverlay"
         android:layout_width="match_parent"
@@ -200,7 +273,7 @@
         android:layout_gravity="bottom"
         android:orientation="vertical">
 
-        <!-- A. IDLE STATUS PILL (when no route selected yet) -->
+        <!-- A. IDLE STATUS PILL -->
         <LinearLayout
             android:id="@+id/idleBottomBar"
             android:layout_width="match_parent"
@@ -224,7 +297,7 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- B. GOOGLE MAPS-STYLE ROUTE PREVIEW SHEET (vehicle tabs + alternatives + start) -->
+        <!-- B. ROUTE PREVIEW SHEET -->
         <LinearLayout
             android:id="@+id/routePreviewSheet"
             android:layout_width="match_parent"
@@ -252,6 +325,15 @@
                     android:textStyle="bold"
                     android:maxLines="1"
                     android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/btnSavePlace"
+                    android:layout_width="36dp"
+                    android:layout_height="34dp"
+                    android:gravity="center"
+                    android:text="☆"
+                    android:textColor="#FFC107"
+                    android:textSize="22sp" />
 
                 <TextView
                     android:id="@+id/btnClosePreview"
@@ -322,7 +404,6 @@
                     android:background="@drawable/bg_chip_idle" />
             </LinearLayout>
 
-            <!-- Route Options Row (Avoid Toll + Alternate Route selector) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -347,7 +428,6 @@
                     android:orientation="horizontal" />
             </LinearLayout>
 
-            <!-- Summary: Time + Distance + Arrival -->
             <TextView
                 android:id="@+id/tvPreviewSummary"
                 android:layout_width="match_parent"
@@ -367,7 +447,7 @@
                 android:textSize="12sp"
                 android:text="Siap dikirim ke Amazfit Balance 2" />
 
-            <!-- Action Buttons: Mulai Navigasi + Daftar Belokan -->
+            <!-- Action Buttons: Mulai, Offline Rute, Langkah -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -378,16 +458,24 @@
                     android:id="@+id/btnStartNav"
                     android:layout_width="0dp"
                     android:layout_height="46dp"
-                    android:layout_weight="1.4"
-                    android:text="▶ Mulai Navigasi"
+                    android:layout_weight="1.5"
+                    android:text="▶ Mulai"
                     android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnDownloadRouteOffline"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:text="📥 Offline" />
 
                 <Button
                     android:id="@+id/btnShowSteps"
                     android:layout_width="0dp"
                     android:layout_height="46dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="6dp"
                     android:text="Langkah" />
             </LinearLayout>
         </LinearLayout>

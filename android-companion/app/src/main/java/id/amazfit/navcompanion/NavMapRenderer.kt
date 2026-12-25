@@ -1,5 +1,6 @@
 package id.amazfit.navcompanion
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -11,8 +12,10 @@ import android.graphics.Path
 import android.util.LruCache
 import org.osmdroid.util.GeoPoint
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 object NavMapRenderer {
@@ -21,15 +24,17 @@ object NavMapRenderer {
     private const val HEIGHT = 360
     private const val TILE_SIZE = 256
 
-    // Single tile cache works for both Light and Dark mode (instant theme switching!)
-    private val tileCache = object : LruCache<String, Bitmap>(64) {}
+    @Volatile private var cacheDir: File? = null
+    private val tileCache = object : LruCache<String, Bitmap>(72) {}
+    private val cancelDownload = AtomicBoolean(false)
 
-    /**
-     * Converts standard OSM tiles into a sleek, high-contrast midnight-navy AMOLED dark map
-     * without needing any paid/API-key tile server.
-     */
+    fun init(context: Context) {
+        val dir = File(context.filesDir, "offline_tiles")
+        if (!dir.exists()) dir.mkdirs()
+        cacheDir = dir
+    }
+
     fun createDarkMapColorFilter(): ColorMatrixColorFilter {
-        // 1. Invert brightness + reduce glare, 2. Rotate hue ~180 deg so water stays blue and parks stay dark teal
         val invert = ColorMatrix(
             floatArrayOf(
                 -0.88f, 0f, 0f, 0f, 235f,
@@ -38,7 +43,6 @@ object NavMapRenderer {
                 0f, 0f, 0f, 1f, 0f
             )
         )
-        // Slight cool midnight tint & saturation control for crisp AMOLED readability
         val hueShift = ColorMatrix(
             floatArrayOf(
                 0.78f, 0.14f, 0.08f, 0f, -12f,
@@ -59,7 +63,63 @@ object NavMapRenderer {
         return x to y
     }
 
-    private fun fetchTile(z: Int, x: Int, y: Int): Bitmap? {
+    fun latLonToTile(lat: Double, lon: Double, zoom: Int): Pair<Int, Int> {
+        val (wx, wy) = latLonToWorldPx(lat, lon, zoom)
+        return floor(wx / TILE_SIZE).toInt() to floor(wy / TILE_SIZE).toInt()
+    }
+
+    private fun tileDiskFile(z: Int, x: Int, y: Int): File? {
+        val root = cacheDir ?: return null
+        return File(root, "$z/$x/$y.png")
+    }
+
+    /**
+     * Reads tile PNG bytes from persistent disk cache first; if missing, fetches from OSM and caches on disk.
+     * Shared by BOTH the phone map (/tile/{z}/{x}/{y}.png) and the Amazfit Balance 2 map renderer!
+     */
+    fun getOrFetchTileBytes(z: Int, x: Int, y: Int, allowNetwork: Boolean = true): ByteArray? {
+        val maxTile = 1 shl z
+        if (y < 0 || y >= maxTile) return null
+        val wrappedX = ((x % maxTile) + maxTile) % maxTile
+
+        val file = tileDiskFile(z, wrappedX, y)
+        if (file != null && file.exists() && file.length() > 100) {
+            try {
+                return file.readBytes()
+            } catch (_: Exception) {
+            }
+        }
+
+        if (!allowNetwork) return null
+
+        var conn: HttpURLConnection? = null
+        return try {
+            val url = URL("https://tile.openstreetmap.org/$z/$wrappedX/$y.png")
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "AmazfitNavCompanion/2.5 (id.amazfit.navcompanion)")
+                connectTimeout = 5000
+                readTimeout = 5000
+            }
+            if (conn.responseCode in 200..299) {
+                val bytes = conn.inputStream.use { it.readBytes() }
+                if (bytes.size > 100 && file != null) {
+                    try {
+                        file.parentFile?.mkdirs()
+                        file.writeBytes(bytes)
+                    } catch (_: Exception) {
+                    }
+                }
+                bytes
+            } else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun fetchTileBitmap(z: Int, x: Int, y: Int): Bitmap? {
         val maxTile = 1 shl z
         if (y < 0 || y >= maxTile) return null
         val wrappedX = ((x % maxTile) + maxTile) % maxTile
@@ -69,29 +129,106 @@ object NavMapRenderer {
             tileCache.get(key)?.let { return it }
         }
 
-        var conn: HttpURLConnection? = null
-        return try {
-            val url = URL("https://tile.openstreetmap.org/$z/$wrappedX/$y.png")
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "AmazfitNavCompanion/2.0 (id.amazfit.navcompanion)")
-                connectTimeout = 5000
-                readTimeout = 5000
-            }
-            if (conn.responseCode in 200..299) {
-                val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                if (bmp != null) {
-                    synchronized(tileCache) { tileCache.put(key, bmp) }
+        val bytes = getOrFetchTileBytes(z, wrappedX, y, allowNetwork = true) ?: return null
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        synchronized(tileCache) { tileCache.put(key, bmp) }
+        return bmp
+    }
+
+    /**
+     * Downloads offline map tiles for a radius around a center point (zooms 14..16)
+     * or along a route geometry (zooms 15..16).
+     */
+    fun downloadOfflineArea(
+        center: GeoPoint,
+        radiusKm: Double = 3.5,
+        zooms: List<Int> = listOf(14, 15, 16),
+        onProgress: (done: Int, total: Int) -> Unit
+    ): Pair<Int, Int> {
+        cancelDownload.set(false)
+        val latDelta = radiusKm / 111.0
+        val lonDelta = radiusKm / (111.0 * cos(Math.toRadians(center.latitude)).coerceAtLeast(0.2))
+        val tiles = LinkedHashSet<Triple<Int, Int, Int>>()
+
+        for (z in zooms) {
+            val (xMin, yMax) = latLonToTile(center.latitude - latDelta, center.longitude - lonDelta, z)
+            val (xMax, yMin) = latLonToTile(center.latitude + latDelta, center.longitude + lonDelta, z)
+            for (tx in min(xMin, xMax)..max(xMin, xMax)) {
+                for (ty in min(yMin, yMax)..max(yMin, yMax)) {
+                    tiles.add(Triple(z, tx, ty))
                 }
-                bmp
-            } else {
-                null
             }
-        } catch (_: Exception) {
-            null
-        } finally {
-            conn?.disconnect()
         }
+        return downloadTileSet(tiles.toList(), onProgress)
+    }
+
+    fun downloadOfflineRoute(
+        route: List<GeoPoint>,
+        zooms: List<Int> = listOf(15, 16),
+        onProgress: (done: Int, total: Int) -> Unit
+    ): Pair<Int, Int> {
+        cancelDownload.set(false)
+        val tiles = LinkedHashSet<Triple<Int, Int, Int>>()
+        val step = max(1, route.size / 120)
+        for (i in route.indices step step) {
+            val pt = route[i]
+            for (z in zooms) {
+                val (cx, cy) = latLonToTile(pt.latitude, pt.longitude, z)
+                for (dx in -1..1) {
+                    for (dy in -1..1) {
+                        tiles.add(Triple(z, cx + dx, cy + dy))
+                    }
+                }
+            }
+        }
+        return downloadTileSet(tiles.toList().take(320), onProgress)
+    }
+
+    private fun downloadTileSet(
+        tiles: List<Triple<Int, Int, Int>>,
+        onProgress: (done: Int, total: Int) -> Unit
+    ): Pair<Int, Int> {
+        val total = tiles.size
+        var done = 0
+        var ok = 0
+        onProgress(0, total)
+        for ((z, x, y) in tiles) {
+            if (cancelDownload.get()) break
+            val file = tileDiskFile(z, x, y)
+            val existed = file != null && file.exists() && file.length() > 100
+            val bytes = getOrFetchTileBytes(z, x, y, allowNetwork = true)
+            if (bytes != null) ok++
+            done++
+            onProgress(done, total)
+            if (!existed) {
+                // Be polite to public OSM tile servers
+                try { Thread.sleep(70L) } catch (_: Exception) {}
+            }
+        }
+        return ok to total
+    }
+
+    fun cancelOfflineDownload() {
+        cancelDownload.set(true)
+    }
+
+    fun getOfflineCacheStats(): Pair<Int, Double> {
+        val root = cacheDir ?: return 0 to 0.0
+        var count = 0
+        var bytes = 0L
+        root.walkTopDown().forEach { f ->
+            if (f.isFile && f.name.endsWith(".png")) {
+                count++
+                bytes += f.length()
+            }
+        }
+        return count to (bytes / (1024.0 * 1024.0))
+    }
+
+    fun clearOfflineCache() {
+        synchronized(tileCache) { tileCache.evictAll() }
+        cacheDir?.deleteRecursively()
+        cacheDir?.mkdirs()
     }
 
     fun renderMapPng(
@@ -118,15 +255,13 @@ object NavMapRenderer {
             canvas.rotate(-headingDeg.toFloat(), cx, cy)
 
             val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
-                if (darkMode) {
-                    colorFilter = createDarkMapColorFilter()
-                }
+                if (darkMode) colorFilter = createDarkMapColorFilter()
             }
             for (dx in -1..1) {
                 for (dy in -1..1) {
                     val tx = centerTileX + dx
                     val ty = centerTileY + dy
-                    val tile = fetchTile(z, tx, ty) ?: continue
+                    val tile = fetchTileBitmap(z, tx, ty) ?: continue
                     val drawX = (tx * TILE_SIZE - userWorldX).toFloat() + cx
                     val drawY = (ty * TILE_SIZE - userWorldY).toFloat() + cy
                     canvas.drawBitmap(tile, drawX, drawY, tilePaint)

@@ -119,6 +119,8 @@ Page(
       vibrator: null,
       lastAlertKey: '',
       lastManeuver: '',
+      lastSpeedSignKey: '',
+      lastOverspeedVibMs: 0,
       mapSeq: 0,
       zoom: 16,
       hasRealMap: false,
@@ -178,11 +180,11 @@ Page(
         color: 0x0b121c,
         alpha: 236
       })
-      createWidget(widget.FILL_RECT, {
+      this.state.widgets.topDivider = createWidget(widget.FILL_RECT, {
         x: 0,
         y: 120,
         w: 480,
-        h: 2,
+        h: 3,
         color: 0x1e344d
       })
 
@@ -217,6 +219,25 @@ Page(
         align_h: align.LEFT,
         align_v: align.CENTER_V,
         text: 'Buka app Android'
+      })
+
+      // 4b. SPEED LIMIT ROAD SIGN BADGE ON LEFT SIDE OF MAP (symmetrical with + / - buttons)
+      this.state.widgets.speedSignCanvas = createWidget(widget.CANVAS, {
+        x: 18,
+        y: 214,
+        w: 56,
+        h: 56
+      })
+      this.state.widgets.speedSignText = createWidget(widget.TEXT, {
+        x: 18,
+        y: 214,
+        w: 56,
+        h: 56,
+        color: 0x0b0f14,
+        text_size: 22,
+        align_h: align.CENTER_H,
+        align_v: align.CENTER_V,
+        text: ''
       })
 
       // 5. FLOATING ZOOM + / - BUTTONS ON RIGHT SIDE OF MAP
@@ -267,11 +288,11 @@ Page(
       })
 
       // 6. EDGE-TO-EDGE CURVED BOTTOM TELEMETRY FOOTER (fits round bezel seamlessly)
-      createWidget(widget.FILL_RECT, {
+      this.state.widgets.bottomDivider = createWidget(widget.FILL_RECT, {
         x: 0,
-        y: 368,
+        y: 367,
         w: 480,
-        h: 2,
+        h: 3,
         color: 0x1e344d
       })
       createWidget(widget.FILL_RECT, {
@@ -429,6 +450,7 @@ Page(
 
     updateUI(nav) {
       const w = this.state.widgets
+      this.updateSpeedLimitUI(nav)
 
       if (!nav.active) {
         if (this.state.lastManeuver !== 'idle') {
@@ -484,6 +506,54 @@ Page(
       this.checkVibrationAlert(nav)
     },
 
+    updateSpeedLimitUI(nav) {
+      const w = this.state.widgets
+      const limit = typeof nav.speedLimit === 'number' ? nav.speedLimit : 0
+      const overspeed = Boolean(nav.overspeed && limit > 0)
+      const signKey = limit + '_' + (overspeed ? '1' : '0')
+
+      if (this.state.lastSpeedSignKey !== signKey) {
+        this.state.lastSpeedSignKey = signKey
+        if (w.speedSignCanvas && w.speedSignText) {
+          w.speedSignCanvas.clear({ x: 0, y: 0, w: 56, h: 56 })
+          if (limit > 0) {
+            w.speedSignCanvas.drawCircle({
+              center_x: 28,
+              center_y: 28,
+              radius: 26,
+              color: 0xe53935
+            })
+            w.speedSignCanvas.drawCircle({
+              center_x: 28,
+              center_y: 28,
+              radius: 20,
+              color: overspeed ? 0xffebee : 0xffffff
+            })
+            w.speedSignText.setProperty(prop.MORE, {
+              text: String(limit),
+              color: overspeed ? 0xd50000 : 0x0b0f14
+            })
+          } else {
+            w.speedSignText.setProperty(prop.TEXT, '')
+          }
+        }
+
+        const speedColor = overspeed ? 0xff3b30 : 0xffc107
+        const divColor = overspeed ? 0xff3b30 : 0x1e344d
+        if (w.speed) w.speed.setProperty(prop.COLOR, speedColor)
+        if (w.topDivider) w.topDivider.setProperty(prop.COLOR, divColor)
+        if (w.bottomDivider) w.bottomDivider.setProperty(prop.COLOR, divColor)
+      }
+
+      if (overspeed) {
+        const now = Date.now()
+        if (now - this.state.lastOverspeedVibMs > 15000) {
+          this.state.lastOverspeedVibMs = now
+          this.vibrateDouble()
+        }
+      }
+    },
+
     drawMiniMap(points) {
       const canvas = this.state.widgets.canvas
       if (!canvas || this.state.hasRealMap) return
@@ -533,6 +603,15 @@ Page(
         this.state.vibrator.setMode(27)
         this.state.vibrator.start()
       } catch (e) {}
+    },
+
+    vibrateDouble() {
+      this.vibrateShort()
+      setTimeout(() => {
+        if (!this.state.destroyed) {
+          this.vibrateShort()
+        }
+      }, 320)
     },
 
     checkVibrationAlert(nav) {

@@ -2,6 +2,8 @@ package id.amazfit.navcompanion
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -30,11 +32,14 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.ProgressBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -42,9 +47,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.MapTileProviderBasic
+import org.osmdroid.tileprovider.modules.NetworkAvailablityCheck
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.tileprovider.util.SimpleRegisterReceiver
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
@@ -54,24 +63,38 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitListener {
+
+    companion object {
+        private const val GTR1_CHANNEL_ID = "amazfit_gtr1_turn_channel"
+        private const val GTR1_NOTIF_ID = 2002
+    }
 
     private lateinit var mapView: MapView
     private lateinit var etSearch: EditText
     private lateinit var btnClearSearch: TextView
     private lateinit var lvSuggestions: ListView
     private lateinit var searchCard: View
+    private lateinit var quickPlacesBar: View
+    private lateinit var btnQuickHome: TextView
+    private lateinit var btnQuickWork: TextView
+    private lateinit var btnQuickFavs: TextView
     private lateinit var navTopBanner: View
     private lateinit var tvNavArrow: TextView
     private lateinit var tvNavDistance: TextView
     private lateinit var tvNavInstruction: TextView
+    private lateinit var tvPhoneSpeedLimit: TextView
     private lateinit var btnVoiceToggle: TextView
     private lateinit var btnMapTheme: TextView
+    private lateinit var btnSettings: TextView
     private lateinit var idleBottomBar: View
     private lateinit var tvIdleStatus: TextView
     private lateinit var routePreviewSheet: View
     private lateinit var tvPreviewTitle: TextView
+    private lateinit var btnSavePlace: TextView
+    private lateinit var btnDownloadRouteOffline: Button
     private lateinit var tvPreviewSummary: TextView
     private lateinit var tvPreviewNote: TextView
     private lateinit var cbAvoidTolls: CheckBox
@@ -89,6 +112,9 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     private var ttsReady = false
     @Volatile private var voiceEnabled = true
     private var lastSpokenKey = ""
+    private var lastGtr1Key = ""
+    @Volatile private var lastOverspeedSpeakMs: Long = 0L
+    @Volatile private var lastGtr1OverspeedMs: Long = 0L
 
     @Volatile private var currentLocation: GeoPoint = GeoPoint(-6.200000, 106.816666)
     @Volatile private var hasLocationFix: Boolean = false
@@ -140,7 +166,18 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Configuration.getInstance().userAgentValue = "$packageName/2.0"
+        Configuration.getInstance().userAgentValue = "$packageName/2.5"
+        NavMapRenderer.init(this)
+        createGtr1NotificationChannel()
+
+        NavLocalServer.onZoomRequested = { newZoom ->
+            if (newZoom != watchZoom) {
+                watchZoom = newZoom
+                pushPayload(active = isNavigating, forceMapRender = true)
+            }
+        }
+        NavLocalServer.start()
+
         setContentView(R.layout.activity_main)
 
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -160,18 +197,12 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         bindViews()
         setupMap()
         setupSearch()
+        setupQuickPlaces()
         setupVehicleControls()
         setupActionButtons()
 
         tts = TextToSpeech(this, this)
 
-        NavLocalServer.onZoomRequested = { newZoom ->
-            if (newZoom != watchZoom) {
-                watchZoom = newZoom
-                pushPayload(active = isNavigating, forceMapRender = true)
-            }
-        }
-        NavLocalServer.start()
         requestPermissionsAndStart()
         uiHandler.post(statusTicker)
     }
@@ -184,16 +215,24 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         btnClearSearch = findViewById(R.id.btnClearSearch)
         lvSuggestions = findViewById(R.id.lvSuggestions)
         searchCard = findViewById(R.id.searchCard)
+        quickPlacesBar = findViewById(R.id.quickPlacesBar)
+        btnQuickHome = findViewById(R.id.btnQuickHome)
+        btnQuickWork = findViewById(R.id.btnQuickWork)
+        btnQuickFavs = findViewById(R.id.btnQuickFavs)
         navTopBanner = findViewById(R.id.navTopBanner)
         tvNavArrow = findViewById(R.id.tvNavArrow)
         tvNavDistance = findViewById(R.id.tvNavDistance)
         tvNavInstruction = findViewById(R.id.tvNavInstruction)
+        tvPhoneSpeedLimit = findViewById(R.id.tvPhoneSpeedLimit)
         btnVoiceToggle = findViewById(R.id.btnVoiceToggle)
         btnMapTheme = findViewById(R.id.btnMapTheme)
+        btnSettings = findViewById(R.id.btnSettings)
         idleBottomBar = findViewById(R.id.idleBottomBar)
         tvIdleStatus = findViewById(R.id.tvIdleStatus)
         routePreviewSheet = findViewById(R.id.routePreviewSheet)
         tvPreviewTitle = findViewById(R.id.tvPreviewTitle)
+        btnSavePlace = findViewById(R.id.btnSavePlace)
+        btnDownloadRouteOffline = findViewById(R.id.btnDownloadRouteOffline)
         tvPreviewSummary = findViewById(R.id.tvPreviewSummary)
         tvPreviewNote = findViewById(R.id.tvPreviewNote)
         cbAvoidTolls = findViewById(R.id.cbAvoidTolls)
@@ -208,7 +247,29 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     }
 
     private fun setupMap() {
-        mapView.setTileSource(TileSourceFactory.MAPNIK)
+        // Shared offline-capable tile source backed by NavLocalServer (/tile/{z}/{x}/{y}.png)
+        // Always reports network available to osmdroid so loopback disk cache works even in Airplane Mode!
+        val localTileSource = object : OnlineTileSourceBase(
+            "AmazfitOfflineOSM",
+            0,
+            19,
+            256,
+            ".png",
+            arrayOf("http://127.0.0.1:8765/tile/")
+        ) {
+            override fun getTileURLString(pMapTileIndex: Long): String {
+                val z = MapTileIndex.getZoom(pMapTileIndex)
+                val x = MapTileIndex.getX(pMapTileIndex)
+                val y = MapTileIndex.getY(pMapTileIndex)
+                return "$baseUrl$z/$x/$y$mImageFilenameEnding"
+            }
+        }
+        val loopbackAlwaysUp = object : NetworkAvailablityCheck(this) {
+            override fun getNetworkAvailable(): Boolean = true
+        }
+        mapView.tileProvider = MapTileProviderBasic(SimpleRegisterReceiver(this), loopbackAlwaysUp, localTileSource)
+        mapView.setTileSource(localTileSource)
+        mapView.setUseDataConnection(true)
         applyMapTheme()
         mapView.setMultiTouchControls(true)
         mapView.controller.setZoom(16.0)
@@ -373,6 +434,210 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         }
     }
 
+    private fun setupQuickPlaces() {
+        refreshQuickPlacesUI()
+
+        btnQuickHome.setOnClickListener {
+            val home = SavedPlacesManager.getHome(this)
+            if (home != null) {
+                openRoutePreview(home.toGeoPoint(), home.name)
+            } else {
+                promptSetHomeOrWork(isHome = true)
+            }
+        }
+        btnQuickHome.setOnLongClickListener {
+            promptEditHomeOrWork(isHome = true)
+            true
+        }
+
+        btnQuickWork.setOnClickListener {
+            val work = SavedPlacesManager.getWork(this)
+            if (work != null) {
+                openRoutePreview(work.toGeoPoint(), work.name)
+            } else {
+                promptSetHomeOrWork(isHome = false)
+            }
+        }
+        btnQuickWork.setOnLongClickListener {
+            promptEditHomeOrWork(isHome = false)
+            true
+        }
+
+        btnQuickFavs.setOnClickListener {
+            showFavoritesDialog()
+        }
+    }
+
+    private fun refreshQuickPlacesUI() {
+        val home = SavedPlacesManager.getHome(this)
+        val work = SavedPlacesManager.getWork(this)
+        val favCount = SavedPlacesManager.getFavorites(this).size
+        btnQuickHome.text = if (home != null) "🏠 Rumah ✓" else "🏠 Rumah"
+        btnQuickWork.text = if (work != null) "🏢 Kantor ✓" else "🏢 Kantor"
+        btnQuickFavs.text = if (favCount > 0) "⭐ Favorit ($favCount)" else "⭐ Favorit"
+    }
+
+    private fun promptSetHomeOrWork(isHome: Boolean) {
+        val title = if (isHome) "Rumah" else "Kantor"
+        AlertDialog.Builder(this)
+            .setTitle("Lokasi $title Belum Disimpan")
+            .setMessage("Anda dapat menyimpan posisi GPS saat ini sebagai $title, atau cari alamat di kolom pencarian lalu tekan tombol ☆.")
+            .setPositiveButton("Simpan Posisi Saat Ini") { _, _ ->
+                val place = SavedPlace(
+                    name = title,
+                    subtitle = "%.5f, %.5f".format(currentLocation.latitude, currentLocation.longitude),
+                    lat = currentLocation.latitude,
+                    lon = currentLocation.longitude
+                )
+                if (isHome) SavedPlacesManager.setHome(this, place) else SavedPlacesManager.setWork(this, place)
+                refreshQuickPlacesUI()
+                Toast.makeText(this, "Lokasi $title berhasil disimpan", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun promptEditHomeOrWork(isHome: Boolean) {
+        val title = if (isHome) "Rumah" else "Kantor"
+        val current = if (isHome) SavedPlacesManager.getHome(this) else SavedPlacesManager.getWork(this)
+        val options = mutableListOf("Simpan Posisi GPS Saat Ini sebagai $title")
+        if (current != null) options.add("Hapus Lokasi $title")
+        AlertDialog.Builder(this)
+            .setTitle("Kelola Lokasi $title")
+            .setItems(options.toTypedArray()) { _, which ->
+                if (which == 0) {
+                    val place = SavedPlace(
+                        name = title,
+                        subtitle = "%.5f, %.5f".format(currentLocation.latitude, currentLocation.longitude),
+                        lat = currentLocation.latitude,
+                        lon = currentLocation.longitude
+                    )
+                    if (isHome) SavedPlacesManager.setHome(this, place) else SavedPlacesManager.setWork(this, place)
+                    refreshQuickPlacesUI()
+                    Toast.makeText(this, "Lokasi $title diperbarui", Toast.LENGTH_SHORT).show()
+                } else {
+                    if (isHome) SavedPlacesManager.setHome(this, null) else SavedPlacesManager.setWork(this, null)
+                    refreshQuickPlacesUI()
+                    Toast.makeText(this, "Lokasi $title dihapus", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
+    }
+
+    private fun showFavoritesDialog() {
+        val favs = SavedPlacesManager.getFavorites(this)
+        if (favs.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("⭐ Tempat Favorit")
+                .setMessage("Belum ada tempat favorit tersimpan.\n\nCari lokasi lalu tekan ikon ☆ di panel rute, atau simpan posisi Anda saat ini.")
+                .setPositiveButton("+ Simpan Posisi Ini") { _, _ -> showSaveCurrentAsFavoriteDialog() }
+                .setNegativeButton("Tutup", null)
+                .show()
+            return
+        }
+        val names = favs.map { "⭐ ${it.name}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("⭐ Tempat Favorit (${favs.size})")
+            .setItems(names) { _, idx ->
+                val chosen = favs[idx]
+                openRoutePreview(chosen.toGeoPoint(), chosen.name)
+            }
+            .setPositiveButton("+ Posisi Ini") { _, _ -> showSaveCurrentAsFavoriteDialog() }
+            .setNeutralButton("Hapus...") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Pilih Favorit untuk Dihapus")
+                    .setItems(names) { _, idx ->
+                        SavedPlacesManager.removeFavorite(this, favs[idx].name)
+                        refreshQuickPlacesUI()
+                        updateSaveStarUI()
+                        Toast.makeText(this, "${favs[idx].name} dihapus", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("Batal", null)
+                    .show()
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun showSaveCurrentAsFavoriteDialog() {
+        val input = EditText(this).apply {
+            hint = "Nama tempat (mis. Bengkel, Mall...)"
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Simpan Posisi Saat Ini")
+            .setView(input)
+            .setPositiveButton("Simpan") { _, _ ->
+                val name = input.text.toString().trim().ifEmpty { "Favorit" }
+                SavedPlacesManager.addFavorite(
+                    this,
+                    SavedPlace(
+                        name = name,
+                        subtitle = "%.5f, %.5f".format(currentLocation.latitude, currentLocation.longitude),
+                        lat = currentLocation.latitude,
+                        lon = currentLocation.longitude
+                    )
+                )
+                refreshQuickPlacesUI()
+                Toast.makeText(this, "$name disimpan ke Favorit", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun showSavePreviewPlaceDialog() {
+        val dest = previewDest ?: return
+        val label = previewLabel.ifBlank { "Lokasi Pilihan" }
+        val alreadyFav = SavedPlacesManager.isFavorite(this, label)
+        val options = arrayOf(
+            if (alreadyFav) "🗑️ Hapus dari ⭐ Favorit" else "⭐ Simpan ke Favorit",
+            "🏠 Jadikan Alamat Rumah",
+            "🏢 Jadikan Alamat Kantor"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Simpan \"$label\"")
+            .setItems(options) { _, which ->
+                val place = SavedPlace(
+                    name = label,
+                    subtitle = "%.5f, %.5f".format(dest.latitude, dest.longitude),
+                    lat = dest.latitude,
+                    lon = dest.longitude
+                )
+                when (which) {
+                    0 -> {
+                        if (alreadyFav) {
+                            SavedPlacesManager.removeFavorite(this, label)
+                            Toast.makeText(this, "Dihapus dari Favorit", Toast.LENGTH_SHORT).show()
+                        } else {
+                            SavedPlacesManager.addFavorite(this, place)
+                            Toast.makeText(this, "Disimpan ke Favorit ⭐", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    1 -> {
+                        SavedPlacesManager.setHome(this, place)
+                        Toast.makeText(this, "Alamat Rumah disimpan 🏠", Toast.LENGTH_SHORT).show()
+                    }
+                    2 -> {
+                        SavedPlacesManager.setWork(this, place)
+                        Toast.makeText(this, "Alamat Kantor disimpan 🏢", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                refreshQuickPlacesUI()
+                updateSaveStarUI()
+            }
+            .show()
+    }
+
+    private fun updateSaveStarUI() {
+        val label = previewLabel
+        val isSaved = label.isNotBlank() && (
+            SavedPlacesManager.isFavorite(this, label) ||
+                SavedPlacesManager.getHome(this)?.name.equals(label, ignoreCase = true) ||
+                SavedPlacesManager.getWork(this)?.name.equals(label, ignoreCase = true)
+            )
+        btnSavePlace.text = if (isSaved) "★" else "☆"
+    }
+
     private fun setupActionButtons() {
         btnMapTheme.setOnClickListener {
             darkMapMode = !darkMapMode
@@ -394,6 +659,10 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             }
         }
 
+        btnSettings.setOnClickListener {
+            showSettingsDialog()
+        }
+
         findViewById<View>(R.id.btnGuide).setOnClickListener {
             showGuideDialog()
         }
@@ -402,6 +671,21 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             voiceEnabled = !voiceEnabled
             btnVoiceToggle.text = if (voiceEnabled) "🔊" else "🔇"
             Toast.makeText(this, if (voiceEnabled) "Suara navigasi aktif" else "Suara dibisukan", Toast.LENGTH_SHORT).show()
+        }
+
+        btnSavePlace.setOnClickListener {
+            showSavePreviewPlaceDialog()
+        }
+
+        btnDownloadRouteOffline.setOnClickListener {
+            val route = previewRoutes.getOrNull(selectedRouteIdx)
+            if (route == null || route.geometry.isEmpty()) {
+                Toast.makeText(this, "Tunggu rute selesai dihitung", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            startOfflineDownloadDialog("Unduh Peta Sepanjang Rute") { onProgress ->
+                NavMapRenderer.downloadOfflineRoute(route.geometry, onProgress = onProgress)
+            }
         }
 
         findViewById<View>(R.id.btnClosePreview).setOnClickListener {
@@ -426,6 +710,171 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
 
         findViewById<Button>(R.id.btnStopNav).setOnClickListener {
             stopActiveNavigation()
+        }
+    }
+
+    private fun speedLimitLabel(setting: Int): String = when {
+        setting < 0 -> "Otomatis (Data Jalan)"
+        setting == 0 -> "Nonaktif"
+        else -> "$setting km/j"
+    }
+
+    private fun showSettingsDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(14), dp(20), dp(8))
+        }
+
+        // 1. Speed limit row
+        val tvSpeedTitle = TextView(this).apply {
+            text = "🚨 Peringatan Batas Kecepatan"
+            textSize = 15f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+        val btnSpeedMode = Button(this).apply {
+            text = "Batas: ${speedLimitLabel(SavedPlacesManager.getSpeedLimitSetting(this@MainActivity))}"
+        }
+        btnSpeedMode.setOnClickListener {
+            val values = intArrayOf(-1, 40, 50, 60, 80, 100, 0)
+            val labels = values.map { speedLimitLabel(it) }.toTypedArray()
+            val currentIdx = values.indexOf(SavedPlacesManager.getSpeedLimitSetting(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle("Pilih Batas Kecepatan")
+                .setSingleChoiceItems(labels, currentIdx) { dlg, which ->
+                    SavedPlacesManager.setSpeedLimitSetting(this, values[which])
+                    btnSpeedMode.text = "Batas: ${speedLimitLabel(values[which])}"
+                    pushPayload(active = isNavigating, forceMapRender = false)
+                    dlg.dismiss()
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+
+        // 2. Amazfit GTR 1 turn notifications toggle
+        val swGtr1 = Switch(this).apply {
+            text = "⌚ Notifikasi Belokan (Amazfit GTR 1 / Jam Lama)"
+            isChecked = SavedPlacesManager.isGtr1NotifEnabled(this@MainActivity)
+            setPadding(0, dp(14), 0, dp(4))
+            setOnCheckedChangeListener { _, checked ->
+                SavedPlacesManager.setGtr1NotifEnabled(this@MainActivity, checked)
+                if (checked) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Aktif! Izinkan 'Amazfit Nav' di Zepp → Peringatan Aplikasi",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+        val tvGtr1Hint = TextView(this).apply {
+            text = "Mengirim notifikasi belokan prioritas tinggi agar diteruskan Zepp App ke Amazfit GTR 1/2 yang tidak mendukung app Zepp OS."
+            textSize = 12f
+            alpha = 0.78f
+            setPadding(0, 0, 0, dp(14))
+        }
+
+        // 3. Offline Maps cache section
+        val (tileCount, sizeMb) = NavMapRenderer.getOfflineCacheStats()
+        val tvOfflineTitle = TextView(this).apply {
+            text = "📥 Peta Offline (HP & Amazfit Balance 2)"
+            textSize = 15f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+        val tvOfflineStats = TextView(this).apply {
+            text = String.format(Locale.US, "Tersimpan: %d tile (%.1f MB) — berbagi cache HP & Jam", tileCount, sizeMb)
+            textSize = 12f
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        val btnDownloadArea = Button(this).apply {
+            text = "📥 Unduh Area Sekitar (Radius 3.5 km)"
+        }
+        val btnClearCache = Button(this).apply {
+            text = "🗑️ Hapus Cache Peta Offline"
+        }
+
+        container.addView(tvSpeedTitle)
+        container.addView(btnSpeedMode)
+        container.addView(swGtr1)
+        container.addView(tvGtr1Hint)
+        container.addView(tvOfflineTitle)
+        container.addView(tvOfflineStats)
+        container.addView(btnDownloadArea)
+        container.addView(btnClearCache)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("⚙️ Pengaturan & Peta Offline")
+            .setView(container)
+            .setPositiveButton("Tutup", null)
+            .create()
+
+        btnDownloadArea.setOnClickListener {
+            dialog.dismiss()
+            val center = GeoPoint(mapView.mapCenter.latitude, mapView.mapCenter.longitude)
+            startOfflineDownloadDialog("Mengunduh Area Sekitar (3.5 km)") { onProgress ->
+                NavMapRenderer.downloadOfflineArea(center, radiusKm = 3.5, onProgress = onProgress)
+            }
+        }
+
+        btnClearCache.setOnClickListener {
+            NavMapRenderer.clearOfflineCache()
+            mapView.tileProvider.clearTileCache()
+            tvOfflineStats.text = "Tersimpan: 0 tile (0.0 MB) — cache dibersihkan"
+            Toast.makeText(this, "Cache peta offline dihapus", Toast.LENGTH_SHORT).show()
+        }
+
+        dialog.show()
+    }
+
+    private fun startOfflineDownloadDialog(
+        title: String,
+        task: ((Int, Int) -> Unit) -> Pair<Int, Int>
+    ) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(8))
+        }
+        val tvProg = TextView(this).apply {
+            text = "Menyiapkan daftar peta offline..."
+            textSize = 14f
+        }
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = false
+            max = 100
+            progress = 0
+            setPadding(0, dp(10), 0, dp(6))
+        }
+        box.addView(tvProg)
+        box.addView(bar)
+
+        val dlg = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(box)
+            .setCancelable(false)
+            .setNegativeButton("Batal") { _, _ ->
+                NavMapRenderer.cancelOfflineDownload()
+            }
+            .create()
+        dlg.show()
+
+        thread(isDaemon = true, name = "OfflineTileDownloader") {
+            val (ok, total) = task { done, tot ->
+                runOnUiThread {
+                    if (!isFinishing && dlg.isShowing) {
+                        val pct = if (tot > 0) (done * 100 / tot) else 0
+                        bar.progress = pct
+                        tvProg.text = "Mengunduh $done / $tot tile ($pct%)..."
+                    }
+                }
+            }
+            runOnUiThread {
+                if (dlg.isShowing) dlg.dismiss()
+                mapView.invalidate()
+                Toast.makeText(
+                    this,
+                    "Peta offline siap: $ok / $total tile tersimpan (HP & Jam)",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
@@ -479,6 +928,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         previewDest = dest
         previewLabel = label
         tvPreviewTitle.text = label
+        updateSaveStarUI()
         tvPreviewSummary.text = "Menghitung rute (${selectedMode.label})..."
         tvPreviewNote.text = if (selectedMode == VehicleMode.MOTORCYCLE) "Menghindari jalan tol otomatis" else "Mencari rute terbaik..."
         altRoutesContainer.removeAllViews()
@@ -614,8 +1064,10 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         currentStepIndex = 0
         isNavigating = true
         lastSpokenKey = ""
+        lastGtr1Key = ""
 
         searchCard.visibility = View.GONE
+        quickPlacesBar.visibility = View.GONE
         lvSuggestions.visibility = View.GONE
         routePreviewSheet.visibility = View.GONE
         idleBottomBar.visibility = View.GONE
@@ -628,6 +1080,10 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
 
         startNavServiceSafely("Navigasi (${route.mode.shortLabel}) ke $activeDestLabel")
         speak("Memulai navigasi ${route.mode.label} menuju $activeDestLabel")
+        sendGtr1Notification(
+            "🧭 Mulai: $activeDestLabel",
+            "${route.mode.label} • ${formatDuration(route.totalDurationSeconds)} (${formatDistance(route.totalDistanceMeters)})"
+        )
         pushPayload(active = true, forceMapRender = true)
     }
 
@@ -644,9 +1100,11 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         mapView.invalidate()
 
         navTopBanner.visibility = View.GONE
+        tvPhoneSpeedLimit.visibility = View.GONE
         activeNavBottomBar.visibility = View.GONE
         routePreviewSheet.visibility = View.GONE
         searchCard.visibility = View.VISIBLE
+        quickPlacesBar.visibility = View.VISIBLE
         idleBottomBar.visibility = View.VISIBLE
 
         pushPayload(active = false, forceMapRender = true)
@@ -686,9 +1144,29 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         refreshStatusLabels()
     }
 
+    private fun computeSpeedLimitKmh(route: RouteResult, currentStep: NavStep): Int {
+        val setting = SavedPlacesManager.getSpeedLimitSetting(this)
+        if (setting == 0) return 0
+        if (setting > 0) return setting
+        if (route.mode == VehicleMode.WALK) return 0
+
+        if (currentStep.durationSeconds >= 3.0 && currentStep.distanceMeters >= 30.0) {
+            val estKmh = (currentStep.distanceMeters / currentStep.durationSeconds) * 3.6
+            val rounded = ((estKmh / 10.0).roundToInt() * 10).coerceIn(40, 100)
+            return if (route.mode == VehicleMode.MOTORCYCLE) rounded.coerceAtMost(80) else rounded
+        }
+        return when (route.mode) {
+            VehicleMode.MOTORCYCLE, VehicleMode.BUS -> 60
+            VehicleMode.CAR -> 80
+            VehicleMode.WALK -> 0
+        }
+    }
+
     private fun pushPayload(active: Boolean, forceMapRender: Boolean = false) {
         val route = activeRoute
         if (!active || route == null || route.steps.isEmpty()) {
+            val idleLimit = SavedPlacesManager.getSpeedLimitSetting(this).coerceAtLeast(0)
+            val idleOverspeed = idleLimit > 0 && currentSpeedKmh > idleLimit + 2
             val json = JSONObject().apply {
                 put("active", false)
                 put("maneuver", "straight")
@@ -696,6 +1174,8 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 put("totalDistance", 0)
                 put("etaSeconds", 0)
                 put("speedKmh", currentSpeedKmh)
+                put("speedLimit", idleLimit)
+                put("overspeed", idleOverspeed)
                 put("streetName", "")
                 put("nextStreet", "")
                 put("vehicle", selectedMode.shortLabel)
@@ -756,6 +1236,23 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             }
         }
 
+        val speedLimitKmh = computeSpeedLimitKmh(route, currentStep)
+        val overspeed = speedLimitKmh > 0 && currentSpeedKmh > speedLimitKmh + 2
+
+        if (overspeed) {
+            if (now - lastOverspeedSpeakMs > 20000L) {
+                lastOverspeedSpeakMs = now
+                speak("Perhatian, kecepatan melebihi batas $speedLimitKmh kilometer per jam")
+            }
+            if (now - lastGtr1OverspeedMs > 30000L) {
+                lastGtr1OverspeedMs = now
+                sendGtr1Notification(
+                    "⚠️ Batas $speedLimitKmh km/j",
+                    "Kecepatan $currentSpeedKmh km/j — kurangi kecepatan!"
+                )
+            }
+        }
+
         val maneuver = nextStep.maneuver
         val arrivalStr = formatArrivalClock(remainingTime)
         val miniMapPoints = OsmRouter.projectNearbyRoutePoints(
@@ -771,6 +1268,8 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             put("totalDistance", remainingDist.toInt())
             put("etaSeconds", remainingTime.toInt())
             put("speedKmh", currentSpeedKmh)
+            put("speedLimit", speedLimitKmh)
+            put("overspeed", overspeed)
             put("streetName", currentStep.streetName)
             put("nextStreet", nextStep.streetName.ifBlank { nextStep.instruction })
             put("vehicle", route.mode.shortLabel)
@@ -783,15 +1282,30 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         NavLocalServer.updatePayload(json.toString())
 
         maybeRenderMapImage(currentLocation, effectiveHeading, route.geometry, forceMapRender)
-        handleVoiceGuidance(nextStep, distToTurn)
+        handleTurnAlerts(nextStep, distToTurn)
 
         runOnUiThread {
             tvNavArrow.text = maneuverGlyph(maneuver)
             tvNavDistance.text = formatDistance(distToTurn)
             tvNavInstruction.text = nextStep.instruction
+
+            if (speedLimitKmh > 0) {
+                tvPhoneSpeedLimit.visibility = View.VISIBLE
+                tvPhoneSpeedLimit.text = speedLimitKmh.toString()
+                tvPhoneSpeedLimit.setTextColor(
+                    if (overspeed) Color.parseColor("#D50000") else Color.parseColor("#0B0F14")
+                )
+            } else {
+                tvPhoneSpeedLimit.visibility = View.GONE
+            }
+
             tvActiveEta.text = "${formatDuration(remainingTime)} (${formatDistance(remainingDist)})"
             val watchLabel = if (NavLocalServer.isWatchConnected()) "⌚ Balance 2 ✓" else "⌚ Menunggu"
-            tvActiveMeta.text = "Tiba $arrivalStr • $currentSpeedKmh km/j • ${route.mode.shortLabel} • $watchLabel"
+            val speedWarn = if (overspeed) "⚠️ " else ""
+            tvActiveMeta.text = "${speedWarn}Tiba $arrivalStr • $currentSpeedKmh km/j • ${route.mode.shortLabel} • $watchLabel"
+            tvActiveMeta.setTextColor(
+                if (overspeed) Color.parseColor("#FF5252") else Color.parseColor("#9FB3C8")
+            )
         }
     }
 
@@ -811,22 +1325,82 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         }
     }
 
-    private fun handleVoiceGuidance(nextStep: NavStep, distToTurn: Double) {
-        if (!voiceEnabled || !ttsReady) return
+    private fun handleTurnAlerts(nextStep: NavStep, distToTurn: Double) {
         val baseKey = "${nextStep.shapeIndex}_${nextStep.maneuver}"
-        when {
-            nextStep.maneuver == "arrive" && distToTurn <= 35.0 && lastSpokenKey != "${baseKey}_arr" -> {
-                lastSpokenKey = "${baseKey}_arr"
-                speak("Anda telah tiba di tujuan")
+
+        // 1. Indonesian Voice Guidance (TTS)
+        if (voiceEnabled && ttsReady) {
+            when {
+                nextStep.maneuver == "arrive" && distToTurn <= 35.0 && lastSpokenKey != "${baseKey}_arr" -> {
+                    lastSpokenKey = "${baseKey}_arr"
+                    speak("Anda telah tiba di tujuan")
+                }
+                distToTurn <= 45.0 && lastSpokenKey != "${baseKey}_45" -> {
+                    lastSpokenKey = "${baseKey}_45"
+                    speak(nextStep.instruction)
+                }
+                distToTurn in 120.0..180.0 && lastSpokenKey != "${baseKey}_150" && lastSpokenKey != "${baseKey}_45" -> {
+                    lastSpokenKey = "${baseKey}_150"
+                    speak("Dalam 150 meter, ${nextStep.instruction}")
+                }
             }
-            distToTurn <= 45.0 && lastSpokenKey != "${baseKey}_45" -> {
-                lastSpokenKey = "${baseKey}_45"
-                speak(nextStep.instruction)
+        }
+
+        // 2. Amazfit GTR 1 / Legacy Watch Turn Notification Forwarding (works even if phone TTS is muted)
+        if (SavedPlacesManager.isGtr1NotifEnabled(this)) {
+            val glyph = maneuverGlyph(nextStep.maneuver)
+            when {
+                nextStep.maneuver == "arrive" && distToTurn <= 35.0 && lastGtr1Key != "${baseKey}_arr" -> {
+                    lastGtr1Key = "${baseKey}_arr"
+                    sendGtr1Notification("🏁 Tiba di Tujuan", activeDestLabel.ifBlank { "Anda telah tiba" })
+                }
+                distToTurn <= 45.0 && lastGtr1Key != "${baseKey}_45" -> {
+                    lastGtr1Key = "${baseKey}_45"
+                    sendGtr1Notification("$glyph ${formatDistance(distToTurn)}", nextStep.instruction)
+                }
+                distToTurn in 110.0..180.0 && lastGtr1Key != "${baseKey}_150" && lastGtr1Key != "${baseKey}_45" -> {
+                    lastGtr1Key = "${baseKey}_150"
+                    sendGtr1Notification("$glyph ${formatDistance(distToTurn)}", nextStep.instruction)
+                }
             }
-            distToTurn in 120.0..180.0 && lastSpokenKey != "${baseKey}_150" && lastSpokenKey != "${baseKey}_45" -> {
-                lastSpokenKey = "${baseKey}_150"
-                speak("Dalam 150 meter, ${nextStep.instruction}")
+        }
+    }
+
+    private fun createGtr1NotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val mgr = getSystemService(NotificationManager::class.java)
+            val channel = NotificationChannel(
+                GTR1_CHANNEL_ID,
+                "Petunjuk Belokan (Amazfit GTR 1)",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notifikasi belokan untuk diteruskan Zepp App ke Amazfit GTR 1 / jam lama"
+                enableVibration(true)
             }
+            mgr.createNotificationChannel(channel)
+        }
+    }
+
+    private fun sendGtr1Notification(title: String, body: String) {
+        if (!SavedPlacesManager.isGtr1NotifEnabled(this)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        try {
+            val mgr = getSystemService(NotificationManager::class.java)
+            val notif = NotificationCompat.Builder(this, GTR1_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_menu_directions)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+                .setOnlyAlertOnce(false)
+                .setAutoCancel(true)
+                .build()
+            mgr.notify(GTR1_NOTIF_ID, notif)
+        } catch (_: Exception) {
         }
     }
 
@@ -1005,14 +1579,15 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
 
     private fun showGuideDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Panduan Amazfit Nav")
+            .setTitle("Panduan Amazfit Nav v2.5")
             .setMessage(
                 """
-                1. Ketik tujuan di kolom pencarian atas — daftar saran tempat muncul otomatis seperti Google Maps (atau tekan lama titik di peta).
+                1. Cari tujuan di kolom atas (saran otomatis), tekan lama titik di peta, atau pakai pintasan 1-tap 🏠 Rumah / 🏢 Kantor / ⭐ Favorit (tekan ☆ saat pratinjau rute untuk menyimpan).
                 2. Pilih kendaraan: Mobil, Motor (otomatis hindari tol), Jalan Kaki, atau Bus, lalu bandingkan rute alternatif.
-                3. Tekan "▶ Mulai Navigasi" untuk panduan suara Bahasa Indonesia & sinkronisasi real-time ke Amazfit Balance 2.
-                4. Gunakan tombol 🌙/☀️ untuk mengganti Peta Gelap AMOLED atau Terang (otomatis sinkron ke jam).
-                5. Di jam Amazfit Balance 2, tekan tombol + / - untuk zoom peta langsung dari pergelangan tangan.
+                3. Peta Offline: tekan "📥 Offline" di pratinjau rute, atau buka ⚙️ Pengaturan untuk mengunduh area sekitar (3.5 km). Cache dipakai bersama oleh HP & Amazfit Balance 2!
+                4. Batas Kecepatan: atur di ⚙️ Pengaturan (Otomatis atau 40–100 km/j). Rambu batas muncul di HP & Jam, otomatis memberi peringatan suara & getar saat ngebut.
+                5. Mode Amazfit GTR 1 / Jam Lama: aktifkan di ⚙️ Pengaturan, lalu izinkan "Amazfit Nav" di Zepp App → Profil → Perangkat → Peringatan Aplikasi.
+                6. Di Amazfit Balance 2, tekan tombol + / - untuk zoom peta langsung dari jam, dan 🌙/☀️ di HP untuk ganti tema AMOLED.
                 """.trimIndent()
             )
             .setPositiveButton("Mengerti", null)
