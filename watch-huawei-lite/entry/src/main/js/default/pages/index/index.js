@@ -1,7 +1,7 @@
 import device from '@system.device'
 import brightness from '@system.brightness'
 import vibrator from '@system.vibrator'
-import { P2pClient, Builder } from '../../common/wearengine'
+import { P2pClient, Message, Builder } from '../../common/wearengine'
 
 // Package name & SHA-256 fingerprint of your Android Companion app (without colons).
 // Update PHONE_FINGERPRINT with your Android keystore SHA-256 from AppGallery Connect.
@@ -49,7 +49,7 @@ export default {
     etaText: '-- mnt',
     totalDistText: '-- km',
     speedText: '0 km/j',
-    statusText: 'Menunggu HP...',
+    statusText: 'Menghubungkan...',
     hasSpeedLimit: false,
     speedLimit: 0,
     speedLimitText: '',
@@ -65,6 +65,8 @@ export default {
   },
 
   p2pClient: null,
+  wearInitTimer: null,
+  arrowDrawTimer: null,
 
   applyScreenGeometry(w, h, isCircle) {
     const sw = (w && w >= 240) ? Math.round(w) : 466
@@ -124,17 +126,42 @@ export default {
     this.initWearEngine()
   },
 
+  onReady() {
+    this.scheduleArrowDraw()
+  },
+
   onShow() {
+    this.scheduleArrowDraw()
+  },
+
+  scheduleArrowDraw() {
     this.drawManeuverArrow(this.lastManeuver || 'idle')
+    if (this.arrowDrawTimer) {
+      clearTimeout(this.arrowDrawTimer)
+    }
+    this.arrowDrawTimer = setTimeout(() => {
+      this.arrowDrawTimer = null
+      this.drawManeuverArrow(this.lastManeuver || 'idle')
+    }, 180)
   },
 
   onDestroy() {
+    if (this.wearInitTimer) {
+      clearTimeout(this.wearInitTimer)
+      this.wearInitTimer = null
+    }
+    if (this.arrowDrawTimer) {
+      clearTimeout(this.arrowDrawTimer)
+      this.arrowDrawTimer = null
+    }
     try {
       brightness.setKeepScreenOn({ keepScreenOn: false })
     } catch (e) {}
     if (this.p2pClient) {
       try {
-        this.p2pClient.unregisterReceiver({})
+        this.p2pClient.unregisterReceiver({
+          onSuccess: () => {}
+        })
       } catch (e) {}
     }
   },
@@ -142,6 +169,28 @@ export default {
   initWearEngine() {
     try {
       this.p2pClient = new P2pClient()
+      // Official Huawei wearengine.js queries getWearEngineVersion() asynchronously
+      // inside new P2pClient(). Wait until version is populated before registering.
+      let tries = 0
+      const startWhenReady = () => {
+        if (!this.p2pClient) return
+        if (this.p2pClient.version === undefined && tries < 15) {
+          tries++
+          this.wearInitTimer = setTimeout(startWhenReady, 80)
+          return
+        }
+        this.wearInitTimer = null
+        this.registerWearReceiver()
+      }
+      this.wearInitTimer = setTimeout(startWhenReady, 120)
+    } catch (e) {
+      this.statusText = 'WearEngine tidak aktif'
+    }
+  },
+
+  registerWearReceiver() {
+    if (!this.p2pClient) return
+    try {
       this.p2pClient.setPeerPkgName(PHONE_PKG_NAME)
       if (PHONE_FINGERPRINT && PHONE_FINGERPRINT.indexOf('YOUR_') !== 0) {
         this.p2pClient.setPeerFingerPrint(PHONE_FINGERPRINT)
@@ -151,14 +200,15 @@ export default {
         onSuccess: () => {
           this.statusText = 'Siap • Menunggu rute HP'
         },
-        onFailure: (err) => {
-          this.statusText = 'WearEngine: ' + (err && err.data ? err.data : 'gagal')
+        onFailure: (data, code) => {
+          const detail = (data && data.data) ? data.data : (data || (code !== undefined ? 'kode ' + code : 'gagal'))
+          this.statusText = 'WearEngine: ' + detail
         },
         onReceiveMessage: (data) => {
           if (!data) return
           if (data.isFileType && data.name) {
-            // Received rendered AMOLED map PNG (alternating huawei_map_0.png / huawei_map_1.png)
-            this.mapSrc = 'internal://app/' + data.name
+            // Received rendered AMOLED map file from Android companion
+            this.mapSrc = data.name.indexOf('internal://') === 0 ? data.name : ('internal://app/' + data.name)
             this.hasMap = true
             return
           }
@@ -171,7 +221,7 @@ export default {
         }
       })
     } catch (e) {
-      this.statusText = 'WearEngine tidak aktif'
+      this.statusText = 'WearEngine err: ' + (e && e.message ? e.message : 'gagal')
     }
   },
 
@@ -247,8 +297,15 @@ export default {
     if (!this.p2pClient) return
     try {
       const builder = new Builder()
-      builder.setMessage(JSON.stringify({ cmd: 'zoom', zoom: z }))
-      this.p2pClient.send(builder.build(), {})
+      builder.setDescription(JSON.stringify({ cmd: 'zoom', zoom: z }))
+      const msg = new Message()
+      msg.builder = builder
+      this.p2pClient.send(msg, {
+        onSuccess: () => {},
+        onFailure: () => {},
+        onSendResult: () => {},
+        onSendProgress: () => {}
+      })
     } catch (e) {}
   },
 
@@ -278,76 +335,83 @@ export default {
   },
 
   drawManeuverArrow(maneuver) {
-    const el = this.$refs && this.$refs.arrowCanvas
-    if (!el || typeof el.getContext !== 'function') return
-    const ctx = el.getContext('2d')
-    if (!ctx) return
+    try {
+      const el = (this.$refs && this.$refs.arrowCanvas) ||
+        (typeof this.$element === 'function' ? this.$element('arrowCanvas') : null)
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
 
-    ctx.clearRect(0, 0, 54, 54)
-    ctx.strokeStyle = '#00FF88'
-    ctx.fillStyle = '#00FF88'
-    ctx.lineWidth = 5
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-
-    const line = (x1, y1, x2, y2) => {
-      ctx.beginPath()
-      ctx.moveTo(x1, y1)
-      ctx.lineTo(x2, y2)
-      ctx.stroke()
-    }
-
-    if (maneuver === 'idle') {
-      ctx.fillStyle = '#00E5FF'
-      ctx.beginPath()
-      ctx.arc(27, 27, 8, 0, Math.PI * 2)
-      ctx.fill()
-      return
-    }
-    if (maneuver === 'arrive') {
-      ctx.strokeStyle = '#FFC107'
-      line(15, 10, 15, 46)
+      // Lite Wearable Canvas 2D: use fillRect instead of clearRect (blends with top HUD #0B0F14)
+      ctx.fillStyle = '#0B0F14'
+      ctx.fillRect(0, 0, 54, 54)
+      ctx.strokeStyle = '#00FF88'
       ctx.fillStyle = '#00FF88'
-      ctx.fillRect(17, 10, 26, 17)
-      return
-    }
-    if (maneuver === 'turn-left') {
-      line(37, 44, 37, 23); line(37, 23, 11, 23); line(11, 23, 21, 13); line(11, 23, 21, 33)
-      return
-    }
-    if (maneuver === 'turn-right') {
-      line(17, 44, 17, 23); line(17, 23, 43, 23); line(43, 23, 33, 13); line(43, 23, 33, 33)
-      return
-    }
-    if (maneuver === 'slight-left') {
-      line(35, 44, 35, 29); line(35, 29, 15, 11); line(15, 11, 29, 11); line(15, 11, 15, 25)
-      return
-    }
-    if (maneuver === 'slight-right') {
-      line(19, 44, 19, 29); line(19, 29, 39, 11); line(39, 11, 25, 11); line(39, 11, 39, 25)
-      return
-    }
-    if (maneuver === 'sharp-left') {
-      line(37, 44, 37, 15); line(37, 15, 13, 37); line(13, 37, 13, 24); line(13, 37, 26, 37)
-      return
-    }
-    if (maneuver === 'sharp-right') {
-      line(17, 44, 17, 15); line(17, 15, 41, 37); line(41, 37, 41, 24); line(41, 37, 28, 37)
-      return
-    }
-    if (maneuver === 'uturn') {
-      line(39, 44, 39, 15); line(39, 15, 15, 15); line(15, 15, 15, 40); line(15, 40, 8, 31); line(15, 40, 23, 31)
-      return
-    }
-    if (maneuver === 'roundabout') {
-      ctx.beginPath()
-      ctx.arc(27, 27, 12, 0, Math.PI * 2)
-      ctx.stroke()
-      line(27, 39, 27, 48); line(27, 15, 27, 6)
-      return
-    }
+      ctx.lineWidth = 5
+      try {
+        ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+      } catch (e) {}
 
-    // Default straight arrow
-    line(27, 46, 27, 10); line(27, 10, 13, 24); line(27, 10, 41, 24)
+      const line = (x1, y1, x2, y2) => {
+        ctx.beginPath()
+        ctx.moveTo(x1, y1)
+        ctx.lineTo(x2, y2)
+        ctx.stroke()
+      }
+
+      if (maneuver === 'idle') {
+        ctx.fillStyle = '#00E5FF'
+        ctx.beginPath()
+        ctx.arc(27, 27, 9, 0, Math.PI * 2)
+        ctx.fill()
+        return
+      }
+      if (maneuver === 'arrive') {
+        ctx.strokeStyle = '#FFC107'
+        line(15, 10, 15, 46)
+        ctx.fillStyle = '#00FF88'
+        ctx.fillRect(17, 10, 26, 17)
+        return
+      }
+      if (maneuver === 'turn-left') {
+        line(37, 44, 37, 23); line(37, 23, 11, 23); line(11, 23, 21, 13); line(11, 23, 21, 33)
+        return
+      }
+      if (maneuver === 'turn-right') {
+        line(17, 44, 17, 23); line(17, 23, 43, 23); line(43, 23, 33, 13); line(43, 23, 33, 33)
+        return
+      }
+      if (maneuver === 'slight-left') {
+        line(35, 44, 35, 29); line(35, 29, 15, 11); line(15, 11, 29, 11); line(15, 11, 15, 25)
+        return
+      }
+      if (maneuver === 'slight-right') {
+        line(19, 44, 19, 29); line(19, 29, 39, 11); line(39, 11, 25, 11); line(39, 11, 39, 25)
+        return
+      }
+      if (maneuver === 'sharp-left') {
+        line(37, 44, 37, 15); line(37, 15, 13, 37); line(13, 37, 13, 24); line(13, 37, 26, 37)
+        return
+      }
+      if (maneuver === 'sharp-right') {
+        line(17, 44, 17, 15); line(17, 15, 41, 37); line(41, 37, 41, 24); line(41, 37, 28, 37)
+        return
+      }
+      if (maneuver === 'uturn') {
+        line(39, 44, 39, 15); line(39, 15, 15, 15); line(15, 15, 15, 40); line(15, 40, 8, 31); line(15, 40, 23, 31)
+        return
+      }
+      if (maneuver === 'roundabout') {
+        ctx.beginPath()
+        ctx.arc(27, 27, 12, 0, Math.PI * 2)
+        ctx.stroke()
+        line(27, 39, 27, 48); line(27, 15, 27, 6)
+        return
+      }
+
+      // Default straight arrow
+      line(27, 46, 27, 10); line(27, 10, 13, 24); line(27, 10, 41, 24)
+    } catch (e) {}
   }
 }
