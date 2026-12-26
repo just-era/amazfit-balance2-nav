@@ -51,8 +51,10 @@ data class RouteResult(
 
 object OsmRouter {
 
+    private const val USER_AGENT = "AmazfitNav/3.1 (+https://github.com/just-era/amazfit-balance2-nav)"
+
     /**
-     * Google Maps-style live autocomplete suggestions via Photon (Indonesia-biased) + Nominatim fallback.
+     * Google Maps-style live autocomplete suggestions via Photon (location-biased) + Nominatim fallback.
      */
     fun searchSuggestions(query: String, biasLocation: GeoPoint? = null, limit: Int = 6): List<PlaceSuggestion> {
         val results = mutableListOf<PlaceSuggestion>()
@@ -67,7 +69,7 @@ object OsmRouter {
             val url = URL("https://photon.komoot.io/api/?q=$encoded&limit=$limit$bias")
             photonConn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "AmazfitNavCompanion/2.0 (Android)")
+                setRequestProperty("User-Agent", USER_AGENT)
                 setRequestProperty("Accept", "application/json")
                 connectTimeout = 6000
                 readTimeout = 6000
@@ -113,38 +115,43 @@ object OsmRouter {
 
         if (results.isNotEmpty()) return results
 
-        // 2. Fallback to Nominatim
-        var nomConn: HttpURLConnection? = null
-        try {
-            val nomUrl = URL("https://nominatim.openstreetmap.org/search?format=json&limit=$limit&countrycodes=id&q=$encoded")
-            nomConn = (nomUrl.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "AmazfitNavCompanion/2.0 (id.amazfit.navcompanion)")
-                setRequestProperty("Accept", "application/json")
-                connectTimeout = 8000
-                readTimeout = 8000
-            }
-            if (nomConn.responseCode in 200..299) {
-                val arr = JSONArray(nomConn.inputStream.bufferedReader().use { it.readText() })
-                for (i in 0 until arr.length()) {
-                    val item = arr.getJSONObject(i)
-                    val pt = GeoPoint(item.getString("lat").toDouble(), item.getString("lon").toDouble())
-                    val full = item.optString("display_name", query)
-                    val name = full.substringBefore(",").trim()
-                    val sub = full.substringAfter(",", "").trim()
-                    results.add(
-                        PlaceSuggestion(
-                            name = name,
-                            subtitle = sub,
-                            location = pt,
-                            distanceMeters = biasLocation?.distanceToAsDouble(pt)
-                        )
-                    )
+        // 2. Fallback to Nominatim (Indonesia first, then global if empty)
+        for (urlStr in listOf(
+            "https://nominatim.openstreetmap.org/search?format=json&limit=$limit&countrycodes=id&q=$encoded",
+            "https://nominatim.openstreetmap.org/search?format=json&limit=$limit&q=$encoded"
+        )) {
+            var nomConn: HttpURLConnection? = null
+            try {
+                nomConn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", USER_AGENT)
+                    setRequestProperty("Accept", "application/json")
+                    connectTimeout = 8000
+                    readTimeout = 8000
                 }
+                if (nomConn.responseCode in 200..299) {
+                    val arr = JSONArray(nomConn.inputStream.bufferedReader().use { it.readText() })
+                    for (i in 0 until arr.length()) {
+                        val item = arr.getJSONObject(i)
+                        val pt = GeoPoint(item.getString("lat").toDouble(), item.getString("lon").toDouble())
+                        val full = item.optString("display_name", query)
+                        val name = full.substringBefore(",").trim()
+                        val sub = full.substringAfter(",", "").trim()
+                        results.add(
+                            PlaceSuggestion(
+                                name = name,
+                                subtitle = sub,
+                                location = pt,
+                                distanceMeters = biasLocation?.distanceToAsDouble(pt)
+                            )
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+            } finally {
+                nomConn?.disconnect()
             }
-        } catch (_: Exception) {
-        } finally {
-            nomConn?.disconnect()
+            if (results.isNotEmpty()) break
         }
         return results
     }

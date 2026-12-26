@@ -6,7 +6,7 @@ import { P2pClient, Builder } from '../../common/wearengine'
 // Package name & SHA-256 fingerprint of your Android Companion app (without colons).
 // Update PHONE_FINGERPRINT with your Android keystore SHA-256 from AppGallery Connect.
 const PHONE_PKG_NAME = 'id.amazfit.navcompanion'
-const PHONE_FINGERPRINT = 'YOUR_ANDROID_SHA256_FINGERPRINT_NO_COLONS'
+const PHONE_FINGERPRINT = '7E85A88D2DE3CD6AA37D88A5EA8A9083BB51876C4496AD02CFC934B61701BF7E'
 
 function formatDistance(meters) {
   if (meters === null || meters === undefined || isNaN(meters)) return '--'

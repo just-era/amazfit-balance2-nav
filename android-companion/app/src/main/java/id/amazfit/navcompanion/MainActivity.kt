@@ -48,10 +48,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.MapTileProviderBasic
-import org.osmdroid.tileprovider.modules.INetworkAvailablityCheck
-import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
-import org.osmdroid.tileprovider.tilesource.TileSourcePolicy
+import org.osmdroid.tileprovider.MapTileProviderArray
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.tileprovider.util.SimpleRegisterReceiver
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -263,36 +261,22 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     }
 
     private fun setupMap() {
-        // Shared offline-capable tile source backed by NavLocalServer (/tile/{z}/{x}/{y}.png)
-        // Always reports network available to osmdroid so loopback disk cache works even in Airplane Mode!
-        val localTileSource = object : OnlineTileSourceBase(
-            "AmazfitOfflineOSM",
+        // Direct in-process tile provider backed by NavMapRenderer's shared disk cache
+        // (filesDir/offline_tiles) + 4-mirror HTTPS fallback. No 127.0.0.1 HTTP loopback or SqlTileWriter!
+        val sharedTileSource = XYTileSource(
+            "AmazfitSharedOSM",
             0,
             19,
             256,
             ".png",
-            arrayOf("http://127.0.0.1:8765/tile/"),
-            "© OpenStreetMap contributors",
-            TileSourcePolicy(6, 0)
-        ) {
-            override fun getTileURLString(pMapTileIndex: Long): String {
-                val z = MapTileIndex.getZoom(pMapTileIndex)
-                val x = MapTileIndex.getX(pMapTileIndex)
-                val y = MapTileIndex.getY(pMapTileIndex)
-                return "$baseUrl$z/$x/$y$mImageFilenameEnding"
-            }
-        }
-        val loopbackAlwaysUp = object : INetworkAvailablityCheck {
-            override fun getNetworkAvailable(): Boolean = true
-            override fun getWiFiNetworkAvailable(): Boolean = true
-            override fun getCellularDataNetworkAvailable(): Boolean = true
-            @Deprecated("Deprecated in osmdroid")
-            override fun getRouteToPathExists(hostAddress: Int): Boolean = true
-        }
-        mapView.setTileProvider(
-            MapTileProviderBasic(SimpleRegisterReceiver(this), loopbackAlwaysUp, localTileSource, this, null)
+            arrayOf("https://tile.openstreetmap.org/")
         )
-        mapView.setTileSource(localTileSource)
+        val directProvider = MapTileProviderArray(
+            sharedTileSource,
+            SimpleRegisterReceiver(this),
+            arrayOf(SharedTileModuleProvider())
+        )
+        mapView.setTileProvider(directProvider)
         mapView.setUseDataConnection(true)
         mapView.zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
         applyMapTheme()
@@ -1288,7 +1272,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         }
     }
 
-    private fun pushPayload(active: Boolean, forceMapRender: Boolean = false) {
+    private fun pushPayload(active: Boolean, forceMapRender: Boolean = false, skipMapRender: Boolean = false) {
         val route = activeRoute
         if (!active || route == null || route.steps.isEmpty()) {
             val idleLimit = SavedPlacesManager.getSpeedLimitSetting(this).coerceAtLeast(0)
@@ -1313,7 +1297,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             }
             NavLocalServer.updatePayload(json.toString())
             HuaweiWearBridge.sendNavTelemetry(this, json)
-            if (forceMapRender || NavLocalServer.getMapSeq() == 0) {
+            if (!skipMapRender && (forceMapRender || NavLocalServer.getMapSeq() == 0)) {
                 maybeRenderMapImage(currentLocation, currentHeading, null, force = true)
             }
             return
@@ -1409,7 +1393,9 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         NavLocalServer.updatePayload(json.toString())
         HuaweiWearBridge.sendNavTelemetry(this, json)
 
-        maybeRenderMapImage(currentLocation, effectiveHeading, route.geometry, forceMapRender)
+        if (!skipMapRender) {
+            maybeRenderMapImage(currentLocation, effectiveHeading, route.geometry, forceMapRender)
+        }
         handleTurnAlerts(nextStep, distToTurn)
 
         runOnUiThread {
@@ -1544,8 +1530,15 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val res = tts?.setLanguage(Locale("id", "ID"))
-            ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
+            val candidates = listOf(Locale("id", "ID"), Locale("in", "ID"), Locale.getDefault())
+            for (loc in candidates) {
+                val res = tts?.setLanguage(loc)
+                if (res != null && res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
+                    ttsReady = true
+                    return
+                }
+            }
+            ttsReady = false
         }
     }
 
@@ -1585,7 +1578,9 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 if (png != null && png.isNotEmpty()) {
                     NavLocalServer.updateMapPng(png)
                     HuaweiWearBridge.sendMapPng(this, png)
-                    pushPayload(active = isNavigating, forceMapRender = false)
+                    uiHandler.post {
+                        pushPayload(active = isNavigating, forceMapRender = false, skipMapRender = true)
+                    }
                 }
             } finally {
                 isRenderingMap = false
@@ -1601,7 +1596,13 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             else -> "⌚ Menunggu Jam"
         }
         val gpsBadge = if (hasLocationFix) "GPS Aktif" else "Mencari GPS..."
-        tvIdleStatus.text = "$watchBadge • $gpsBadge • Tekan lama peta / cari"
+        val tileErr = NavMapRenderer.getLastFetchError()
+        val tileHint = if (NavMapRenderer.getLoadedTileCount() == 0 && tileErr.isNotEmpty()) {
+            " • ⚠️ Peta: $tileErr"
+        } else {
+            " • Tekan lama peta / cari"
+        }
+        tvIdleStatus.text = "$watchBadge • $gpsBadge$tileHint"
     }
 
     private fun showRecentSearches() {
@@ -1718,15 +1719,16 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
 
     private fun showGuideDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Panduan Amazfit Nav v2.5")
+            .setTitle("Panduan Amazfit & Huawei Nav v3.1")
             .setMessage(
                 """
                 1. Cari tujuan di kolom atas (saran otomatis), tekan lama titik di peta, atau pakai pintasan 1-tap 🏠 Rumah / 🏢 Kantor / ⭐ Favorit (tekan ☆ saat pratinjau rute untuk menyimpan).
-                2. Pilih kendaraan: Mobil, Motor (otomatis hindari tol), Jalan Kaki, atau Bus, lalu bandingkan rute alternatif.
-                3. Peta Offline: tekan "📥 Offline" di pratinjau rute, atau buka ⚙️ Pengaturan untuk mengunduh area sekitar (3.5 km). Cache dipakai bersama oleh HP & Amazfit Balance 2!
+                2. Pilih kendaraan: Mobil, Motor (otomatis hindari tol), Jalan Kaki, atau Bus, lalu bandingkan rute alternatif. Panduan suara Bahasa Indonesia (🔊/🔇) aktif otomatis.
+                3. Peta Offline Bersama: tekan "📥 Offline" di pratinjau rute, atau buka ⚙️ Pengaturan untuk mengunduh area sekitar (3.5 km). Cache dipakai bersama oleh HP, Amazfit & Huawei Watch!
                 4. Batas Kecepatan: atur di ⚙️ Pengaturan (Otomatis atau 40–100 km/j). Rambu batas muncul di HP & Jam, otomatis memberi peringatan suara & getar saat ngebut.
-                5. Mode Amazfit GTR 1 / Jam Lama: aktifkan di ⚙️ Pengaturan, lalu izinkan "Amazfit Nav" di Zepp App → Profil → Perangkat → Peringatan Aplikasi.
-                6. Di Amazfit Balance 2, tekan tombol + / - untuk zoom peta langsung dari jam, dan 🌙/☀️ di HP untuk ganti tema AMOLED.
+                5. Amazfit (28 Model Zepp OS 3.0+): buka app Amazfit Nav di jam — peta & zoom + / - langsung sinkron otomatis.
+                6. Huawei Watch (Fit 5/4/3, GT 3–6, Watch 3–6): aktifkan di ⚙️ Pengaturan → Huawei Watch (Wear Engine) untuk peta full-screen, atau nyalakan Mode Notifikasi Belokan + izinkan di Huawei Health untuk langsung pakai.
+                7. Mode Universal (Amazfit GTR 1 / GTR 2 / GTS 2e / jam lain): aktifkan Notifikasi Belokan di ⚙️ Pengaturan & izinkan "Amazfit Nav" di Zepp / Huawei Health.
                 """.trimIndent()
             )
             .setPositiveButton("Mengerti", null)

@@ -8,7 +8,7 @@ import { wearEngine } from '@kit.WearEngine';
 // Package name & SHA-256 fingerprint of your Android Companion app (without colons).
 // Replace PHONE_FINGERPRINT with the SHA-256 fingerprint registered in AppGallery Connect.
 const PHONE_PKG_NAME: string = 'id.amazfit.navcompanion';
-const PHONE_FINGERPRINT: string = 'YOUR_ANDROID_SHA256_FINGERPRINT_NO_COLONS';
+const PHONE_FINGERPRINT: string = '7E85A88D2DE3CD6AA37D88A5EA8A9083BB51876C4496AD02CFC934B61701BF7E';
 
 interface NavPayload {
   active?: boolean;

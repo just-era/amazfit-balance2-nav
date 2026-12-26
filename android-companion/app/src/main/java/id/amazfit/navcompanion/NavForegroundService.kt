@@ -56,7 +56,8 @@ class NavForegroundService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        NavLocalServer.stop()
+        // Keep NavLocalServer running for the lifetime of the app process so stopping navigation
+        // never asynchronously kills the watch connection.
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

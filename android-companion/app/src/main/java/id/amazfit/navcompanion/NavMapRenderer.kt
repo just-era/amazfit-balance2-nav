@@ -17,6 +17,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.*
 
@@ -25,7 +26,7 @@ object NavMapRenderer {
     private const val WIDTH = 360
     private const val HEIGHT = 360
     private const val TILE_SIZE = 256
-    private const val USER_AGENT = "AmazfitNav/3.0 (+https://github.com/just-era/amazfit-balance2-nav)"
+    private const val USER_AGENT = "AmazfitNav/3.1 (+https://github.com/just-era/amazfit-balance2-nav)"
 
     @Volatile private var cacheDir: File? = null
     private val tileCache = object : LruCache<String, Bitmap>(72) {}
@@ -33,6 +34,8 @@ object NavMapRenderer {
     private val networkPermits = Semaphore(6, true)
     private val osmBlockedUntilMs = AtomicLong(0L)
     private val cartoHosts = arrayOf("a", "b", "c", "d")
+    private val loadedTilesCount = AtomicInteger(0)
+    @Volatile private var lastFetchError: String = ""
 
     fun init(context: Context) {
         val dir = File(context.filesDir, "offline_tiles")
@@ -40,13 +43,20 @@ object NavMapRenderer {
         cacheDir = dir
     }
 
-    private fun isValidPng(bytes: ByteArray?): Boolean {
-        return bytes != null &&
-            bytes.size > 100 &&
-            bytes[0] == 0x89.toByte() &&
+    fun getLoadedTileCount(): Int = loadedTilesCount.get()
+
+    fun getLastFetchError(): String = lastFetchError
+
+    private fun isValidImage(bytes: ByteArray?): Boolean {
+        if (bytes == null || bytes.size < 100) return false
+        val isPng = bytes[0] == 0x89.toByte() &&
             bytes[1] == 0x50.toByte() &&
             bytes[2] == 0x4E.toByte() &&
             bytes[3] == 0x47.toByte()
+        val isJpeg = bytes[0] == 0xFF.toByte() &&
+            bytes[1] == 0xD8.toByte() &&
+            bytes[2] == 0xFF.toByte()
+        return isPng || isJpeg
     }
 
     fun createDarkMapColorFilter(): ColorMatrixColorFilter {
@@ -95,21 +105,29 @@ object NavMapRenderer {
                 requestMethod = "GET"
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "image/png,image/*;q=0.9,*/*;q=0.8")
-                connectTimeout = 4000
-                readTimeout = 5000
+                setRequestProperty("Accept", "image/png,image/jpeg,image/*;q=0.9,*/*;q=0.8")
+                connectTimeout = 4500
+                readTimeout = 6000
             }
             val code = conn.responseCode
             if (code in 200..299) {
                 val bytes = conn.inputStream.use { it.readBytes() }
-                if (isValidPng(bytes)) bytes else null
+                if (isValidImage(bytes)) {
+                    lastFetchError = ""
+                    bytes
+                } else {
+                    lastFetchError = "Invalid image (${bytes.size}B)"
+                    null
+                }
             } else {
+                lastFetchError = "HTTP $code"
                 if (isPrimaryOsm && (code == 403 || code == 429 || code == 418)) {
                     osmBlockedUntilMs.set(System.currentTimeMillis() + 5 * 60_000L)
                 }
                 null
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            lastFetchError = e.javaClass.simpleName + ": " + (e.message?.take(40) ?: "")
             null
         } finally {
             conn?.disconnect()
@@ -117,8 +135,8 @@ object NavMapRenderer {
     }
 
     /**
-     * Reads tile PNG bytes from persistent disk cache first; if missing, fetches from OSM / CDN mirrors and caches on disk.
-     * Shared by BOTH the phone map (/tile/{z}/{x}/{y}.png) and the Watch map renderer!
+     * Reads tile bytes from persistent disk cache first; if missing, fetches from 4 public mirrors and caches on disk.
+     * Shared directly in-process by BOTH the phone map (SharedTileModuleProvider) and the Watch map renderer!
      */
     fun getOrFetchTileBytes(z: Int, x: Int, y: Int, allowNetwork: Boolean = true): ByteArray? {
         val maxTile = 1 shl z
@@ -129,7 +147,10 @@ object NavMapRenderer {
         if (file != null && file.exists() && file.length() > 100) {
             try {
                 val cached = file.readBytes()
-                if (isValidPng(cached)) return cached
+                if (isValidImage(cached)) {
+                    loadedTilesCount.incrementAndGet()
+                    return cached
+                }
                 file.delete()
             } catch (_: Exception) {
             }
@@ -145,6 +166,7 @@ object NavMapRenderer {
         }
         candidates.add("https://$cartoSub.basemaps.cartocdn.com/rastertiles/voyager/$z/$wrappedX/$y.png" to false)
         candidates.add("https://tile.openstreetmap.de/$z/$wrappedX/$y.png" to false)
+        candidates.add("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$wrappedX" to false)
 
         var acquired = false
         return try {
@@ -160,11 +182,13 @@ object NavMapRenderer {
                         } catch (_: Exception) {
                         }
                     }
+                    loadedTilesCount.incrementAndGet()
                     return bytes
                 }
             }
             null
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            lastFetchError = e.javaClass.simpleName
             null
         } finally {
             if (acquired) networkPermits.release()

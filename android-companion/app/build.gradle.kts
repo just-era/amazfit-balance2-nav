@@ -11,13 +11,26 @@ android {
         applicationId = "id.amazfit.navcompanion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "3.0.1"
+        versionCode = 6
+        versionName = "3.1"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("dev-signing.jks")
+            storePassword = "amazfitnav2026"
+            keyAlias = "amazfitnav"
+            keyPassword = "amazfitnav2026"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
