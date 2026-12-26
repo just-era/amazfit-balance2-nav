@@ -65,6 +65,33 @@ jobs:
           with open(zab_path, "rb") as src, open("out-watch/dist/amazfit-nav-watch.zab", "wb") as dst:
               dst.write(src.read())
 
+          def patch_inner_zip_to_preview(inner_bytes):
+              in_buf = io.BytesIO(inner_bytes)
+              out_buf = io.BytesIO()
+              with zipfile.ZipFile(in_buf, "r") as zin, zipfile.ZipFile(out_buf, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+                  for item in zin.infolist():
+                      data = zin.read(item.filename)
+                      if item.filename == "app.json":
+                          meta = json.loads(data.decode("utf-8"))
+                          pkg_info = meta.get("packageInfo") or {}
+                          pkg_info["mode"] = "preview"
+                          pkg_info["expiredTime"] = 315360000
+                          meta["packageInfo"] = pkg_info
+                          data = json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+                      zout.writestr(item, data)
+              return out_buf.getvalue()
+
+          def convert_zpk_to_preview(zpk_bytes):
+              in_buf = io.BytesIO(zpk_bytes)
+              out_buf = io.BytesIO()
+              with zipfile.ZipFile(in_buf, "r") as zin, zipfile.ZipFile(out_buf, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+                  for item in zin.infolist():
+                      data = zin.read(item.filename)
+                      if item.filename in ("device.zip", "app-side.zip"):
+                          data = patch_inner_zip_to_preview(data)
+                      zout.writestr(item, data)
+              return out_buf.getvalue()
+
           extracted = {}
           with zipfile.ZipFile(zab_path, "r") as zf:
               print("ZAB entry count:", len(zf.namelist()))
@@ -94,12 +121,13 @@ jobs:
                               matched_targets.add(cand)
                               break
 
+                  preview_zpk_bytes = convert_zpk_to_preview(zpk_bytes)
                   for target in sorted(matched_targets):
                       out_zpk = f"out-watch/dist/amazfit-nav-{target}.zpk"
                       with open(out_zpk, "wb") as f:
-                          f.write(zpk_bytes)
+                          f.write(preview_zpk_bytes)
                       extracted[target] = out_zpk
-                      print(f"Extracted {target} -> {out_zpk} ({len(zpk_bytes)} bytes)")
+                      print(f"Extracted preview {target} -> {out_zpk} ({len(preview_zpk_bytes)} bytes)")
 
           missing = [t for t in all_targets if t not in extracted]
           print(f"Total targets: {len(all_targets)}, Extracted: {len(extracted)}, Missing: {missing}")
