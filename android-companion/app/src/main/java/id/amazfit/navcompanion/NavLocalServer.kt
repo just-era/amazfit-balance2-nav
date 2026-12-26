@@ -22,9 +22,10 @@ object NavLocalServer {
     private val mapSeq = AtomicInteger(0)
     private val currentMapPng = AtomicReference<ByteArray?>(null)
     @Volatile var onZoomRequested: ((Int) -> Unit)? = null
+    @Volatile var onCompassLockRequested: ((Boolean?) -> Unit)? = null
 
     private val currentJson = AtomicReference(
-        """{"active":false,"maneuver":"straight","distanceToTurn":0,"turnProgress":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"paceText":"--:--","speedLimit":0,"overspeed":false,"streetName":"","nextStreet":"","vehicle":"Motor","arrivalTime":"","zoom":16,"heading":0,"trailMode":false,"headingBack":false,"autoScreenOff":true,"wakeAlert":false,"nextWpName":"","nextWpDist":0,"nextWpClimb":0,"climbAhead":0,"descentAhead":0,"hasElevation":false,"elevBins":[],"mapSeq":0,"routePoints":[]}"""
+        """{"active":false,"maneuver":"straight","distanceToTurn":0,"turnProgress":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"paceText":"--:--","speedLimit":0,"overspeed":false,"streetName":"","nextStreet":"","vehicle":"Motor","arrivalTime":"","zoom":16,"heading":0,"northUp":false,"trailMode":false,"headingBack":false,"autoScreenOff":true,"wakeAlert":false,"nextWpName":"","nextWpDist":0,"nextWpClimb":0,"climbAhead":0,"descentAhead":0,"hasElevation":false,"elevBins":[],"mapSeq":0,"routePoints":[]}"""
     )
 
     fun updatePayload(json: String) {
@@ -103,6 +104,14 @@ object NavLocalServer {
                                             val zStr = path.substringAfter("zoom=").substringBefore("&")
                                             zStr.toIntOrNull()?.let { z ->
                                                 if (z in 14..18) onZoomRequested?.invoke(z)
+                                            }
+                                        }
+                                        if (path.contains("northUp=")) {
+                                            val nStr = path.substringAfter("northUp=").substringBefore("&")
+                                            if (nStr == "1" || nStr == "true") {
+                                                onCompassLockRequested?.invoke(true)
+                                            } else if (nStr == "0" || nStr == "false") {
+                                                onCompassLockRequested?.invoke(false)
                                             }
                                         }
                                         val body = currentJson.get().toByteArray(Charsets.UTF_8)

@@ -133,18 +133,20 @@ function drawManeuverIcon(canvas, maneuver, isTrail) {
   canvas.drawLine({ x1: s(26), y1: s(10), x2: s(39), y2: s(23), color: COLOR })
 }
 
-function drawCompassNeedle(canvas, headingDeg) {
+function drawCompassNeedle(canvas, headingDeg, locked) {
   if (!canvas) return
   const sz = s(44)
   const cx = Math.round(sz / 2)
   const cy = Math.round(sz / 2)
   canvas.clear({ x: 0, y: 0, w: sz, h: sz })
   canvas.drawCircle({ center_x: cx, center_y: cy, radius: s(20), color: 0x0b121c })
-  canvas.setPaint({ color: 0x486581, line_width: 2 })
-  canvas.strokeCircle({ center_x: cx, center_y: cy, radius: s(19), color: 0x486581 })
+  const ringColor = locked ? 0xffd60a : 0x486581
+  canvas.setPaint({ color: ringColor, line_width: locked ? 3 : 2 })
+  canvas.strokeCircle({ center_x: cx, center_y: cy, radius: s(19), color: ringColor })
 
-  // North points to -headingDeg
-  const rad = ((-headingDeg - 90) * Math.PI) / 180
+  // When locked North-Up, needle always points straight up (0°); otherwise points to -headingDeg
+  const effDeg = locked ? 0 : -headingDeg
+  const rad = ((effDeg - 90) * Math.PI) / 180
   const r = s(13)
   const nx = Math.round(cx + Math.cos(rad) * r)
   const ny = Math.round(cy + Math.sin(rad) * r)
@@ -155,7 +157,7 @@ function drawCompassNeedle(canvas, headingDeg) {
   canvas.drawLine({ x1: cx, y1: cy, x2: nx, y2: ny, color: 0xff3b30 })
   canvas.setPaint({ color: 0x9fb3c8, line_width: Math.max(2, s(3)) })
   canvas.drawLine({ x1: cx, y1: cy, x2: sx, y2: sy, color: 0x9fb3c8 })
-  canvas.drawCircle({ center_x: cx, center_y: cy, radius: s(3), color: 0xffffff })
+  canvas.drawCircle({ center_x: cx, center_y: cy, radius: s(3), color: locked ? 0xffd60a : 0xffffff })
 }
 
 function drawElevationGraph(canvas, bins, w, h) {
@@ -207,6 +209,8 @@ Page(
       lastManeuver: '',
       lastSpeedSignKey: '',
       lastHeadingBucket: -999,
+      northUpLocked: false,
+      pendingNorthUp: -1,
       lastElevKey: '',
       lastOverspeedVibMs: 0,
       lastWakeActionMs: Date.now(),
@@ -469,7 +473,22 @@ Page(
         w: s(44),
         h: s(44)
       })
-      drawCompassNeedle(this.state.widgets.compassCanvas, 0)
+      drawCompassNeedle(this.state.widgets.compassCanvas, 0, false)
+      this.state.widgets.compassCanvas.addEventListener(event.CLICK_UP, () => {
+        this.state.lastWakeActionMs = Date.now()
+        this.state.northUpLocked = !this.state.northUpLocked
+        this.state.pendingNorthUp = this.state.northUpLocked ? 1 : 0
+        this.state.lastHeadingBucket = -999
+        drawCompassNeedle(this.state.widgets.compassCanvas, 0, this.state.northUpLocked)
+        this.vibrateShort()
+        if (this.state.widgets.status) {
+          this.state.widgets.status.setProperty(
+            prop.TEXT,
+            this.state.northUpLocked ? 'Kunci Utara (North-Up)' : 'Kompas (Heading-Up)'
+          )
+        }
+        this.scheduleNextPoll(100)
+      })
 
       this.state.widgets.rightDist = createWidget(widget.TEXT, {
         x: rightPanelX,
@@ -732,10 +751,16 @@ Page(
 
     fetchNav() {
       if (this.state.destroyed) return
-      this.request(
-        { method: 'GET_NAV', mapSeq: this.state.mapSeq, zoom: this.state.zoom },
-        { timeout: 5000 }
-      )
+      const reqPayload = {
+        method: 'GET_NAV',
+        mapSeq: this.state.mapSeq,
+        zoom: this.state.zoom
+      }
+      if (this.state.pendingNorthUp === 0 || this.state.pendingNorthUp === 1) {
+        reqPayload.northUp = this.state.pendingNorthUp
+        this.state.pendingNorthUp = -1
+      }
+      this.request(reqPayload, { timeout: 5000 })
         .then((res) => {
           if (this.state.destroyed) return
           if (res && res.ok && res.data) {
@@ -766,14 +791,18 @@ Page(
     updateUI(nav) {
       const w = this.state.widgets
       this.state.autoScreenOff = nav.autoScreenOff !== false
+      const serverNorthUp = Boolean(nav.northUp)
+      if (this.state.pendingNorthUp === -1) {
+        this.state.northUpLocked = serverNorthUp
+      }
       this.updateSpeedLimitUI(nav)
 
-      // Rotate mini compass when heading changes by >= 5 degrees
+      // Rotate mini compass when heading or lock state changes
       const hdg = typeof nav.heading === 'number' ? nav.heading : 0
-      const hdgBucket = Math.round(hdg / 5)
+      const hdgBucket = Math.round(hdg / 5) * 2 + (this.state.northUpLocked ? 1 : 0)
       if (this.state.lastHeadingBucket !== hdgBucket) {
         this.state.lastHeadingBucket = hdgBucket
-        drawCompassNeedle(w.compassCanvas, hdg)
+        drawCompassNeedle(w.compassCanvas, hdg, this.state.northUpLocked)
       }
 
       if (!nav.active) {

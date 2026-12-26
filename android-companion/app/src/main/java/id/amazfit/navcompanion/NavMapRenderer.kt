@@ -314,7 +314,8 @@ object NavMapRenderer {
         zoom: Int = 16,
         darkMode: Boolean = true,
         waypoints: List<RouteWaypoint>? = null,
-        trailMode: Boolean = false
+        trailMode: Boolean = false,
+        northUpLocked: Boolean = false
     ): ByteArray? {
         return try {
             val z = zoom.coerceIn(14, 18)
@@ -330,7 +331,9 @@ object NavMapRenderer {
             val centerTileY = floor(userWorldY / TILE_SIZE).toInt()
 
             canvas.save()
-            canvas.rotate(-headingDeg.toFloat(), cx, cy)
+            if (!northUpLocked) {
+                canvas.rotate(-headingDeg.toFloat(), cx, cy)
+            }
 
             val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
                 if (darkMode) colorFilter = createDarkMapColorFilter()
@@ -438,8 +441,13 @@ object NavMapRenderer {
                 close()
             }
             canvas.drawCircle(cx, cy, 20f, haloPaint)
+            canvas.save()
+            if (northUpLocked) {
+                canvas.rotate(headingDeg.toFloat(), cx, cy)
+            }
             canvas.drawPath(arrow, markerFill)
             canvas.drawPath(arrow, markerStroke)
+            canvas.restore()
 
             val baos = ByteArrayOutputStream()
             bmp.compress(Bitmap.CompressFormat.PNG, 85, baos)

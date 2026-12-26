@@ -20,16 +20,18 @@ AppSideService(
       if (req && req.method === 'GET_NAV') {
         const watchMapSeq = typeof req.mapSeq === 'number' ? req.mapSeq : -1
         const zoom = typeof req.zoom === 'number' ? req.zoom : 16
-        this.handleGetNav(res, watchMapSeq, zoom)
+        const northUp = req.northUp === 0 || req.northUp === 1 ? req.northUp : -1
+        this.handleGetNav(res, watchMapSeq, zoom, northUp)
       } else {
         res(null, { ok: false, error: 'Unknown method' })
       }
     },
 
-    async handleGetNav(res, watchMapSeq, zoom) {
+    async handleGetNav(res, watchMapSeq, zoom, northUp) {
       try {
+        const northParam = northUp === 0 || northUp === 1 ? '&northUp=' + northUp : ''
         const response = await fetch({
-          url: LOCAL_NAV_URL + '?zoom=' + zoom,
+          url: LOCAL_NAV_URL + '?zoom=' + zoom + northParam,
           method: 'GET'
         })
 

@@ -42,6 +42,7 @@ object SavedPlacesManager {
     private const val KEY_HUAWEI_PKG = "huawei_watch_pkg"
     private const val KEY_HUAWEI_FP = "huawei_watch_fingerprint"
     private const val KEY_AUTO_SCREEN_OFF = "watch_auto_screen_off"
+    private const val KEY_NORTH_UP_LOCK = "map_north_up_lock"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
@@ -138,5 +139,12 @@ object SavedPlacesManager {
 
     fun setAutoScreenOffEnabled(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_AUTO_SCREEN_OFF, enabled).apply()
+    }
+
+    /** When true, map stays locked North-Up (0°) and user arrow rotates; when false, map rotates Heading-Up. */
+    fun isNorthUpLocked(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_NORTH_UP_LOCK, false)
+
+    fun setNorthUpLocked(ctx: Context, locked: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_NORTH_UP_LOCK, locked).apply()
     }
 }

@@ -37,6 +37,7 @@ object HuaweiWearBridge {
     private val fileSendStartedMs = AtomicLong(0L)
 
     @Volatile var onZoomRequested: ((Int) -> Unit)? = null
+    @Volatile var onToggleCompassRequested: (() -> Unit)? = null
 
     fun isConnected(): Boolean = connectedDevice != null
 
@@ -188,6 +189,8 @@ object HuaweiWearBridge {
                             if (z in 14..18) {
                                 onZoomRequested?.invoke(z)
                             }
+                        } else if (obj.optString("cmd") == "toggleCompass") {
+                            onToggleCompassRequested?.invoke()
                         }
                     }
                 } catch (_: Throwable) {
@@ -230,6 +233,7 @@ object HuaweiWearBridge {
                 put("arrivalTime", fullJson.optString("arrivalTime", ""))
                 put("zoom", fullJson.optInt("zoom", 16))
                 put("heading", fullJson.optDouble("heading", 0.0).toInt())
+                put("northUp", fullJson.optBoolean("northUp", false))
                 put("trailMode", fullJson.optBoolean("trailMode", false))
                 put("headingBack", fullJson.optBoolean("headingBack", false))
                 put("autoScreenOff", fullJson.optBoolean("autoScreenOff", true))
