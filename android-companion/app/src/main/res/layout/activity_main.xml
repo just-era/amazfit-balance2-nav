@@ -255,6 +255,19 @@
             android:elevation="6dp" />
 
         <TextView
+            android:id="@+id/btnCompassLock"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="🧭"
+            android:textColor="#00E5FF"
+            android:textStyle="bold"
+            android:textSize="17sp"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="6dp" />
+
+        <TextView
             android:id="@+id/btnSettings"
             android:layout_width="46dp"
             android:layout_height="46dp"

@@ -30,10 +30,11 @@
     <text class="speed-sign-text" style="color: {{ speedSignText }};">{{ speedLimitText }}</text>
   </div>
 
-  <!-- 4a. RIGHT TRAIL INFO: Finish/Start distance & Arrival Time -->
-  <div class="trail-right" if="{{ showTrailHud }}" style="left: {{ trailRightLeft }}; top: {{ trailTop }};">
-    <text class="right-dist">{{ totalDistText }}</text>
-    <text class="right-eta">{{ arrivalClock }}</text>
+  <!-- 4a. RIGHT TRAIL INFO: Compass Lock + Finish/Start distance & Arrival Time -->
+  <div class="trail-right" style="left: {{ trailRightLeft }}; top: {{ trailTop }};">
+    <input type="button" class="compass-btn" value="{{ compassBtnText }}" style="border-color: {{ compassBorderColor }}; color: {{ compassTextColor }};" onclick="toggleCompassLock" />
+    <text class="right-dist" if="{{ showTrailHud }}">{{ totalDistText }}</text>
+    <text class="right-eta" if="{{ showTrailHud }}">{{ arrivalClock }}</text>
   </div>
 
   <!-- 4b. FLOATING ZOOM + / - BUTTONS ON RIGHT SIDE -->

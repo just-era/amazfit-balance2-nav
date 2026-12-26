@@ -27,6 +27,7 @@ interface NavPayload {
   overspeed?: boolean;
   zoom?: number;
   heading?: number;
+  northUp?: boolean;
   trailMode?: boolean;
   headingBack?: boolean;
   autoScreenOff?: boolean;
@@ -92,6 +93,7 @@ struct Index {
   @State showElevGraph: boolean = false;
   @State elevAheadText: string = '';
   @State isSleeping: boolean = false;
+  @State northUpLocked: boolean = false;
 
   private canvasSettings: RenderingContextSettings = new RenderingContextSettings(true);
   private arrowCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.canvasSettings);
@@ -238,7 +240,8 @@ struct Index {
     if (typeof nav.zoom === 'number' && nav.zoom >= 14 && nav.zoom <= 18) {
       this.zoom = nav.zoom;
     }
-    this.drawCompass(nav.heading ?? 0);
+    this.northUpLocked = Boolean(nav.northUp);
+    this.drawCompass(nav.heading ?? 0, this.northUpLocked);
 
     if (over) {
       const now = Date.now();
@@ -390,18 +393,41 @@ struct Index {
     }
   }
 
-  private drawCompass(headingDeg: number): void {
+  private toggleCompassLock(): void {
+    this.lastWakeMs = Date.now();
+    this.northUpLocked = !this.northUpLocked;
+    this.statusText = this.northUpLocked ? 'Kunci Utara (North-Up)' : 'Kompas (Heading-Up)';
+    this.drawCompass(0, this.northUpLocked);
+    this.vibrateShort();
+    if (!this.p2pClient || !this.peerDeviceId) {
+      return;
+    }
+    try {
+      const encoder = new util.TextEncoder();
+      const payload = encoder.encodeInto(JSON.stringify({ cmd: 'toggleCompass' }));
+      const appParam: wearEngine.P2pAppParam = {
+        remoteApp: this.getPeerAppInfo(),
+        transformLocalAppInfo: false
+      };
+      this.p2pClient.sendMessage(this.peerDeviceId, appParam, payload).catch(() => {});
+    } catch (_e) {
+      // Ignore send errors
+    }
+  }
+
+  private drawCompass(headingDeg: number, locked: boolean = false): void {
     const ctx = this.compassCtx;
     ctx.clearRect(0, 0, 32, 32);
     ctx.fillStyle = '#CC0B121D';
     ctx.beginPath();
     ctx.arc(16, 16, 14, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#486581';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = locked ? '#FFD60A' : '#486581';
+    ctx.lineWidth = locked ? 2.5 : 1.5;
     ctx.stroke();
 
-    const rad = ((-headingDeg - 90) * Math.PI) / 180;
+    const effDeg = locked ? 0 : -headingDeg;
+    const rad = ((effDeg - 90) * Math.PI) / 180;
     const r = 9;
     const nx = 16 + Math.cos(rad) * r;
     const ny = 16 + Math.sin(rad) * r;
@@ -690,7 +716,10 @@ struct Index {
           .width(32)
           .height(32)
           .onReady(() => {
-            this.drawCompass(0);
+            this.drawCompass(0, this.northUpLocked);
+          })
+          .onClick(() => {
+            this.toggleCompassLock();
           })
 
         if (this.showTrailHud) {

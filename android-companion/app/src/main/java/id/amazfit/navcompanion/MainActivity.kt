@@ -11,6 +11,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -70,7 +74,7 @@ import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitListener {
+class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener, TextToSpeech.OnInitListener {
 
     companion object {
         private const val GTR1_CHANNEL_ID = "amazfit_gtr1_turn_channel"
@@ -94,6 +98,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     private lateinit var tvPhoneSpeedLimit: TextView
     private lateinit var btnVoiceToggle: TextView
     private lateinit var btnMapTheme: TextView
+    private lateinit var btnCompassLock: TextView
     private lateinit var btnSettings: TextView
     private lateinit var idleBottomBar: View
     private lateinit var tvIdleStatus: TextView
@@ -116,6 +121,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     private lateinit var btnHeadingBack: Button
 
     private lateinit var locationManager: LocationManager
+    private var sensorManager: SensorManager? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     @Volatile private var voiceEnabled = true
@@ -128,6 +134,15 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     @Volatile private var hasLocationFix: Boolean = false
     @Volatile private var hasValidBearing: Boolean = false
     @Volatile private var currentHeading: Double = 0.0
+    @Volatile private var hasCompassHeading: Boolean = false
+    @Volatile private var compassHeadingDeg: Double = 0.0
+    @Volatile private var northUpLocked: Boolean = false
+    @Volatile private var lastCompassPushMs: Long = 0L
+    private val rotMatrix = FloatArray(9)
+    private val orientAngles = FloatArray(3)
+    private var gravityVals: FloatArray? = null
+    private var geomagVals: FloatArray? = null
+
     @Volatile private var currentSpeedKmh: Int = 0
     @Volatile private var currentSpeedMs: Float = 0f
 
@@ -171,6 +186,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     @Volatile private var lastMapHeading: Double = -999.0
     @Volatile private var lastMapZoom: Int = -1
     @Volatile private var lastMapDark: Boolean = true
+    @Volatile private var lastMapNorthUp: Boolean = false
     @Volatile private var isRenderingMap: Boolean = false
 
     private val routeLines = mutableListOf<Polyline>()
@@ -203,16 +219,29 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         NavMapRenderer.init(this)
         createGtr1NotificationChannel()
 
+        northUpLocked = SavedPlacesManager.isNorthUpLocked(this)
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+
         val handleWatchZoom: (Int) -> Unit = { newZoom ->
             if (newZoom != watchZoom) {
                 watchZoom = newZoom
                 pushPayload(active = isNavigating, forceMapRender = true)
             }
         }
+        val handleWatchToggleCompass: (Boolean?) -> Unit = { forcedState ->
+            runOnUiThread {
+                val next = forcedState ?: !northUpLocked
+                if (next != northUpLocked) {
+                    setNorthUpLockedState(next, showToast = false)
+                }
+            }
+        }
         NavLocalServer.onZoomRequested = handleWatchZoom
+        NavLocalServer.onCompassLockRequested = handleWatchToggleCompass
         NavLocalServer.start()
 
         HuaweiWearBridge.onZoomRequested = handleWatchZoom
+        HuaweiWearBridge.onToggleCompassRequested = { handleWatchToggleCompass(null) }
         if (SavedPlacesManager.isHuaweiEnabled(this)) {
             HuaweiWearBridge.connectAndAuthorize(this)
         }
@@ -239,6 +268,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         setupQuickPlaces()
         setupVehicleControls()
         setupActionButtons()
+        updateCompassLockUI()
 
         tts = TextToSpeech(this, this)
 
@@ -266,6 +296,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         tvPhoneSpeedLimit = findViewById(R.id.tvPhoneSpeedLimit)
         btnVoiceToggle = findViewById(R.id.btnVoiceToggle)
         btnMapTheme = findViewById(R.id.btnMapTheme)
+        btnCompassLock = findViewById(R.id.btnCompassLock)
         btnSettings = findViewById(R.id.btnSettings)
         idleBottomBar = findViewById(R.id.idleBottomBar)
         tvIdleStatus = findViewById(R.id.tvIdleStatus)
@@ -744,6 +775,10 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 Toast.LENGTH_SHORT
             ).show()
             pushPayload(active = isNavigating, forceMapRender = true)
+        }
+
+        btnCompassLock.setOnClickListener {
+            setNorthUpLockedState(!northUpLocked, showToast = true)
         }
 
         findViewById<View>(R.id.btnMyLocation).setOnClickListener {
@@ -1504,7 +1539,8 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 put("vehicle", selectedMode.shortLabel)
                 put("arrivalTime", "")
                 put("zoom", watchZoom)
-                put("heading", currentHeading)
+                put("heading", if (hasCompassHeading && currentSpeedMs < 1.5f) compassHeadingDeg else currentHeading)
+                put("northUp", northUpLocked)
                 put("trailMode", selectedMode == VehicleMode.HIKE)
                 put("headingBack", false)
                 put("autoScreenOff", autoScreenOff)
@@ -1521,8 +1557,9 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             }
             NavLocalServer.updatePayload(json.toString())
             HuaweiWearBridge.sendNavTelemetry(this, json)
+            val idleHdg = if (hasCompassHeading && currentSpeedMs < 1.5f) compassHeadingDeg else currentHeading
             if (!skipMapRender && (forceMapRender || NavLocalServer.getMapSeq() == 0)) {
-                maybeRenderMapImage(currentLocation, currentHeading, null, null, false, force = true)
+                maybeRenderMapImage(currentLocation, idleHdg, null, null, false, force = true)
             }
             return
         }
@@ -1597,8 +1634,13 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         val progressRatio = if (totalGeomDist > 1.0) (remainingDist / totalGeomDist).coerceIn(0.0, 1.0) else 0.0
         val remainingTime = route.totalDurationSeconds * progressRatio
 
-        var effectiveHeading = currentHeading
-        if (!hasValidBearing && route.geometry.size >= 2) {
+        var effectiveHeading = when {
+            hasCompassHeading && (currentSpeedMs < 1.5f || route.mode == VehicleMode.HIKE || route.mode == VehicleMode.WALK) -> compassHeadingDeg
+            hasValidBearing -> currentHeading
+            hasCompassHeading -> compassHeadingDeg
+            else -> currentHeading
+        }
+        if (!hasValidBearing && !hasCompassHeading && route.geometry.size >= 2) {
             val nextVertexIdx = (closestIdx + 1).coerceAtMost(route.geometry.lastIndex)
             if (nextVertexIdx > closestIdx) {
                 effectiveHeading = OsmRouter.bearingDegrees(
@@ -1667,6 +1709,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             put("arrivalTime", arrivalStr)
             put("zoom", watchZoom)
             put("heading", effectiveHeading)
+            put("northUp", northUpLocked)
             put("trailMode", isTrailMode)
             put("headingBack", isHeadingBackMode)
             put("autoScreenOff", autoScreenOff)
@@ -1861,9 +1904,10 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         val rotated = lastMapHeading < -100.0 || headingDiff >= 18.0
         val zoomChanged = watchZoom != lastMapZoom
         val themeChanged = darkMapMode != lastMapDark
+        val northUpChanged = northUpLocked != lastMapNorthUp
         val elapsed = now - lastMapRenderMs
 
-        if (!force && !zoomChanged && !themeChanged && ((!moved && !rotated) || elapsed < 3000L)) {
+        if (!force && !zoomChanged && !themeChanged && !northUpChanged && ((!moved && !rotated) || elapsed < 3000L)) {
             return
         }
 
@@ -1873,9 +1917,11 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         lastMapHeading = headingDeg
         lastMapZoom = watchZoom
         lastMapDark = darkMapMode
+        lastMapNorthUp = northUpLocked
 
         val z = watchZoom
         val dark = darkMapMode
+        val lockedNorth = northUpLocked
         thread(isDaemon = true, name = "NavMapRender") {
             try {
                 val png = NavMapRenderer.renderMapPng(
@@ -1885,7 +1931,8 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                     zoom = z,
                     darkMode = dark,
                     waypoints = waypoints,
-                    trailMode = trailMode
+                    trailMode = trailMode,
+                    northUpLocked = lockedNorth
                 )
                 if (png != null && png.isNotEmpty()) {
                     NavLocalServer.updateMapPng(png)
@@ -2096,18 +2143,120 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         }
     }
 
+    private fun setNorthUpLockedState(locked: Boolean, showToast: Boolean) {
+        northUpLocked = locked
+        SavedPlacesManager.setNorthUpLocked(this, locked)
+        updateCompassLockUI()
+        mapView.mapOrientation = if (locked) 0f else if (isNavigating) -(if (hasCompassHeading && currentSpeedMs < 1.5f) compassHeadingDeg else currentHeading).toFloat() else 0f
+        mapView.invalidate()
+        if (showToast) {
+            Toast.makeText(
+                this,
+                if (locked) "🔒 Kunci Utara (North-Up): Peta stabil, panah berputar" else "🧭 Kompas Aktif (Heading-Up): Peta ikut arah hadap",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        pushPayload(active = isNavigating, forceMapRender = true)
+    }
+
+    private fun updateCompassLockUI() {
+        if (!::btnCompassLock.isInitialized) return
+        if (northUpLocked) {
+            btnCompassLock.text = "🔒N"
+            btnCompassLock.setTextColor(Color.parseColor("#FFD60A"))
+        } else {
+            btnCompassLock.text = "🧭"
+            btnCompassLock.setTextColor(Color.parseColor("#00E5FF"))
+        }
+    }
+
+    private fun registerCompassSensors() {
+        val mgr = sensorManager ?: return
+        val rot = mgr.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        if (rot != null) {
+            mgr.registerListener(this, rot, SensorManager.SENSOR_DELAY_UI)
+        } else {
+            val acc = mgr.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            val mag = mgr.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+            if (acc != null && mag != null) {
+                mgr.registerListener(this, acc, SensorManager.SENSOR_DELAY_UI)
+                mgr.registerListener(this, mag, SensorManager.SENSOR_DELAY_UI)
+            }
+        }
+    }
+
+    private fun unregisterCompassSensors() {
+        try {
+            sensorManager?.unregisterListener(this)
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event == null) return
+        var rawAzimuthDeg: Double? = null
+        when (event.sensor.type) {
+            Sensor.TYPE_ROTATION_VECTOR -> {
+                SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
+                SensorManager.getOrientation(rotMatrix, orientAngles)
+                rawAzimuthDeg = (Math.toDegrees(orientAngles[0].toDouble()) + 360.0) % 360.0
+            }
+            Sensor.TYPE_ACCELEROMETER -> {
+                gravityVals = event.values.clone()
+            }
+            Sensor.TYPE_MAGNETIC_FIELD -> {
+                geomagVals = event.values.clone()
+                val g = gravityVals
+                val m = geomagVals
+                if (g != null && m != null && SensorManager.getRotationMatrix(rotMatrix, null, g, m)) {
+                    SensorManager.getOrientation(rotMatrix, orientAngles)
+                    rawAzimuthDeg = (Math.toDegrees(orientAngles[0].toDouble()) + 360.0) % 360.0
+                }
+            }
+        }
+
+        val az = rawAzimuthDeg ?: return
+        if (!hasCompassHeading) {
+            compassHeadingDeg = az
+            hasCompassHeading = true
+        } else {
+            // Smooth circular low-pass filter so compass never jitters
+            var delta = (az - compassHeadingDeg + 540.0) % 360.0 - 180.0
+            compassHeadingDeg = (compassHeadingDeg + delta * 0.18 + 360.0) % 360.0
+        }
+
+        if (isNavigating && !northUpLocked && currentSpeedMs < 1.5f) {
+            mapView.mapOrientation = -compassHeadingDeg.toFloat()
+        } else if (northUpLocked && mapView.mapOrientation != 0f) {
+            mapView.mapOrientation = 0f
+        }
+
+        val now = System.currentTimeMillis()
+        if (isNavigating && currentSpeedMs < 1.5f && (now - lastCompassPushMs) >= 1200L) {
+            lastCompassPushMs = now
+            pushPayload(active = true, forceMapRender = false)
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
     override fun onResume() {
         super.onResume()
         mapView.onResume()
+        registerCompassSensors()
     }
 
     override fun onPause() {
         super.onPause()
         mapView.onPause()
+        if (!isNavigating) {
+            unregisterCompassSensors()
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        unregisterCompassSensors()
         uiHandler.removeCallbacks(statusTicker)
         tts?.stop()
         tts?.shutdown()

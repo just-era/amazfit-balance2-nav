@@ -82,6 +82,10 @@ export default {
     showRoadFooter: true,
     elevAheadText: '',
     isSleeping: false,
+    northUpLocked: false,
+    compassBtnText: 'N↑',
+    compassBorderColor: '#00E5FF',
+    compassTextColor: '#FFFFFF',
     zoom: 16,
     lastManeuver: '',
     lastAlertKey: '',
@@ -292,6 +296,11 @@ export default {
 
   applyNavPayload(nav) {
     this.autoScreenOff = nav.autoScreenOff !== false
+    const locked = Boolean(nav.northUp)
+    this.northUpLocked = locked
+    this.compassBtnText = locked ? '🔒N' : 'N↑'
+    this.compassBorderColor = locked ? '#FFD60A' : '#00E5FF'
+    this.compassTextColor = locked ? '#FFD60A' : '#FFFFFF'
     const isTrail = Boolean(nav.trailMode)
     const isHeadingBack = Boolean(nav.headingBack)
     const limit = (!isTrail && typeof nav.speedLimit === 'number') ? nav.speedLimit : 0
@@ -460,6 +469,30 @@ export default {
     try {
       const builder = new Builder()
       builder.setDescription(JSON.stringify({ cmd: 'zoom', zoom: z }))
+      const msg = new Message()
+      msg.builder = builder
+      this.p2pClient.send(msg, {
+        onSuccess: () => {},
+        onFailure: () => {},
+        onSendResult: () => {},
+        onSendProgress: () => {}
+      })
+    } catch (e) {}
+  },
+
+  toggleCompassLock() {
+    this.lastWakeMs = Date.now()
+    const next = !this.northUpLocked
+    this.northUpLocked = next
+    this.compassBtnText = next ? '🔒N' : 'N↑'
+    this.compassBorderColor = next ? '#FFD60A' : '#00E5FF'
+    this.compassTextColor = next ? '#FFD60A' : '#FFFFFF'
+    this.statusText = next ? 'Kunci Utara (North-Up)' : 'Kompas (Heading-Up)'
+    this.vibrateShort()
+    if (!this.p2pClient) return
+    try {
+      const builder = new Builder()
+      builder.setDescription(JSON.stringify({ cmd: 'toggleCompass' }))
       const msg = new Message()
       msg.builder = builder
       this.p2pClient.send(msg, {
