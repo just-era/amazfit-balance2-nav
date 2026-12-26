@@ -18,6 +18,7 @@ enum class VehicleMode(
     CAR("car", "Mobil", "Mobil", "auto", "driving"),
     MOTORCYCLE("motorcycle", "Motor", "Motor", "motor_scooter", "driving"),
     WALK("walk", "Jalan Kaki", "Jalan", "pedestrian", "foot"),
+    HIKE("hike", "Hiking / Trail", "Hiking", "pedestrian", "foot"),
     BUS("bus", "Bus", "Bus", "bus", "driving")
 }
 
@@ -46,7 +47,10 @@ data class RouteResult(
     val totalDistanceMeters: Double,
     val totalDurationSeconds: Double,
     val summaryLabel: String,
-    val engineUsed: String
+    val engineUsed: String,
+    val elevations: DoubleArray = DoubleArray(0),
+    val waypoints: List<RouteWaypoint> = emptyList(),
+    val isHeadingBack: Boolean = false
 )
 
 object OsmRouter {
@@ -213,6 +217,17 @@ object OsmRouter {
                         "pedestrian",
                         JSONObject().apply {
                             put("walking_speed", 5.1)
+                            put("use_ferry", 0.0)
+                        }
+                    )
+                }
+                VehicleMode.HIKE -> {
+                    costingOptions.put(
+                        "pedestrian",
+                        JSONObject().apply {
+                            put("walking_speed", 3.6)
+                            put("use_tracks", 1.0)
+                            put("use_hills", 0.85)
                             put("use_ferry", 0.0)
                         }
                     )

@@ -124,11 +124,25 @@
                 android:id="@+id/btnQuickFavs"
                 android:layout_width="wrap_content"
                 android:layout_height="34dp"
-                android:layout_marginStart="8dp"
-                android:paddingHorizontal="12dp"
+                android:layout_marginStart="6dp"
+                android:paddingHorizontal="10dp"
                 android:gravity="center"
                 android:text="⭐ Favorit"
                 android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_floating_card"
+                android:elevation="4dp" />
+
+            <TextView
+                android:id="@+id/btnImportGpx"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:paddingHorizontal="10dp"
+                android:gravity="center"
+                android:text="⛰️ GPX"
+                android:textColor="#00FF88"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:background="@drawable/bg_floating_card"
@@ -382,11 +396,24 @@
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="4dp"
                     android:gravity="center"
                     android:text="🚶 Jalan"
                     android:textColor="#D9E2EC"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_chip_idle" />
+
+                <TextView
+                    android:id="@+id/chipHike"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:gravity="center"
+                    android:text="⛰️ Hike"
+                    android:textColor="#D9E2EC"
+                    android:textSize="11sp"
                     android:textStyle="bold"
                     android:background="@drawable/bg_chip_idle" />
 
@@ -395,11 +422,11 @@
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="4dp"
                     android:gravity="center"
                     android:text="🚌 Bus"
                     android:textColor="#D9E2EC"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
                     android:textStyle="bold"
                     android:background="@drawable/bg_chip_idle" />
             </LinearLayout>
@@ -521,6 +548,15 @@
                         android:textColor="#9FB3C8"
                         android:textSize="13sp" />
                 </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnHeadingBack"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="6dp"
+                    android:backgroundTint="#1E3A5F"
+                    android:textColor="#00E5FF"
+                    android:text="🔄 Balik" />
 
                 <Button
                     android:id="@+id/btnStopNav"

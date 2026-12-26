@@ -1,7 +1,7 @@
 .root {
   width: 466px;
   height: 466px;
-  background-color: #0D1520;
+  background-color: #05080D;
 }
 
 .map-img {
@@ -12,42 +12,120 @@
 }
 
 .top-hud {
-  background-color: #0B121C;
+  background-color: #05090F;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.top-row {
   flex-direction: row;
   align-items: center;
 }
 
+.turn-bar-bg {
+  margin-top: 2px;
+  background-color: #243B53;
+  border-radius: 3px;
+}
+
+.turn-bar-fill {
+  background-color: #FFD60A;
+  border-radius: 3px;
+}
+
 .hud-divider {
-  background-color: #00E5FF;
+  background-color: #1E344D;
 }
 
 .arrow-canvas {
-  width: 54px;
-  height: 54px;
+  width: 52px;
+  height: 52px;
 }
 
 .top-text-col {
   flex-direction: column;
   justify-content: center;
-  margin-left: 10px;
+  margin-left: 8px;
 }
 
 .dist-turn {
-  font-size: 30px;
+  font-size: 28px;
   color: #FFFFFF;
   text-overflow: ellipsis;
 }
 
 .street-name {
-  font-size: 20px;
-  color: #00E5FF;
+  font-size: 19px;
+  color: #9FB3C8;
   text-overflow: ellipsis;
 }
 
+.trail-left {
+  width: 155px;
+  height: 120px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.pace-text {
+  width: 140px;
+  height: 26px;
+  font-size: 20px;
+  color: #00E5FF;
+}
+
+.wp-name {
+  width: 155px;
+  height: 28px;
+  font-size: 21px;
+  color: #FFFFFF;
+  text-overflow: ellipsis;
+}
+
+.wp-dist {
+  width: 140px;
+  height: 24px;
+  font-size: 20px;
+  color: #E2E8F0;
+}
+
+.wp-climb {
+  width: 140px;
+  height: 24px;
+  font-size: 20px;
+  color: #00FF88;
+}
+
+.trail-right {
+  width: 120px;
+  height: 62px;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+
+.right-dist {
+  width: 120px;
+  height: 28px;
+  font-size: 20px;
+  color: #00FF88;
+  text-align: right;
+}
+
+.right-eta {
+  width: 120px;
+  height: 26px;
+  font-size: 20px;
+  color: #FFFFFF;
+  text-align: right;
+}
+
 .speed-sign {
-  width: 58px;
-  height: 58px;
-  border-radius: 29px;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
   border-width: 5px;
   border-color: #E53935;
   background-color: #FFFFFF;
@@ -56,50 +134,66 @@
 }
 
 .speed-sign-text {
-  width: 46px;
-  height: 30px;
-  font-size: 22px;
+  width: 44px;
+  height: 28px;
+  font-size: 21px;
   color: #0B0F14;
   text-align: center;
 }
 
 .zoom-col {
-  width: 54px;
-  height: 118px;
+  width: 48px;
+  height: 106px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
 }
 
 .zoom-btn {
-  width: 50px;
-  height: 50px;
-  border-radius: 25px;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
   background-color: #0B121C;
   border-width: 2px;
   border-color: #00E5FF;
   color: #FFFFFF;
-  font-size: 28px;
+  font-size: 24px;
 }
 
 .zoom-btn-minus {
-  width: 50px;
-  height: 50px;
-  margin-top: 12px;
-  border-radius: 25px;
+  width: 44px;
+  height: 44px;
+  margin-top: 10px;
+  border-radius: 22px;
   background-color: #0B121C;
   border-width: 2px;
   border-color: #00E5FF;
   color: #FFFFFF;
-  font-size: 28px;
+  font-size: 24px;
 }
 
 .bottom-hud {
-  background-color: #0B121C;
+  background-color: #05090F;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding-top: 8px;
+  padding-top: 6px;
+}
+
+.elev-wrap {
+  width: 358px;
+  height: 88px;
+}
+
+.elev-canvas {
+  width: 358px;
+  height: 88px;
+}
+
+.elev-label {
+  font-size: 25px;
+  color: #FFFFFF;
+  text-align: center;
 }
 
 .metrics-row {
@@ -132,4 +226,27 @@
   color: #9FB3C8;
   text-align: center;
   text-overflow: ellipsis;
+}
+
+.sleep-curtain {
+  background-color: #000000;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.sleep-title {
+  width: 300px;
+  height: 36px;
+  font-size: 24px;
+  color: #334E68;
+  text-align: center;
+}
+
+.sleep-sub {
+  width: 320px;
+  height: 28px;
+  font-size: 18px;
+  color: #243B53;
+  text-align: center;
 }

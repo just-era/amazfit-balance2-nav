@@ -212,27 +212,46 @@ object HuaweiWearBridge {
         lastJsonSentMs.set(now)
 
         try {
-            // Keep telemetry compact (< 512 bytes) without routePoints array
+            // Keep telemetry compact (< 950 bytes limit of Wear Engine P2P) without routePoints array
             val compact = JSONObject().apply {
                 put("active", fullJson.optBoolean("active", false))
                 put("maneuver", fullJson.optString("maneuver", "straight"))
                 put("distanceToTurn", fullJson.optInt("distanceToTurn", 0))
+                put("turnProgress", fullJson.optInt("turnProgress", 0))
                 put("totalDistance", fullJson.optInt("totalDistance", 0))
                 put("etaSeconds", fullJson.optInt("etaSeconds", 0))
                 put("speedKmh", fullJson.optInt("speedKmh", 0))
+                put("paceText", fullJson.optString("paceText", "--:--"))
                 put("speedLimit", fullJson.optInt("speedLimit", 0))
                 put("overspeed", fullJson.optBoolean("overspeed", false))
-                put("streetName", fullJson.optString("streetName", "").take(48))
-                put("nextStreet", fullJson.optString("nextStreet", "").take(48))
+                put("streetName", fullJson.optString("streetName", "").take(36))
+                put("nextStreet", fullJson.optString("nextStreet", "").take(36))
                 put("vehicle", fullJson.optString("vehicle", "Motor"))
                 put("arrivalTime", fullJson.optString("arrivalTime", ""))
                 put("zoom", fullJson.optInt("zoom", 16))
+                put("heading", fullJson.optDouble("heading", 0.0).toInt())
+                put("trailMode", fullJson.optBoolean("trailMode", false))
+                put("headingBack", fullJson.optBoolean("headingBack", false))
+                put("autoScreenOff", fullJson.optBoolean("autoScreenOff", true))
+                put("wakeAlert", fullJson.optBoolean("wakeAlert", false))
+                put("nextWpName", fullJson.optString("nextWpName", "").take(18))
+                put("nextWpDist", fullJson.optInt("nextWpDist", 0))
+                put("nextWpClimb", fullJson.optInt("nextWpClimb", 0))
+                put("climbAhead", fullJson.optInt("climbAhead", 0))
+                put("descentAhead", fullJson.optInt("descentAhead", 0))
+                put("hasElevation", fullJson.optBoolean("hasElevation", false))
+                fullJson.optJSONArray("elevBins")?.let { put("elevBins", it) }
                 put("mapSeq", fullJson.optInt("mapSeq", 0))
             }
             val bytes = compact.toString().toByteArray(Charsets.UTF_8)
-            if (bytes.size > 1000) return
+            if (bytes.size > 1000) {
+                // Fallback if elevBins pushed over 1KB: drop elevBins so telemetry still arrives
+                compact.remove("elevBins")
+            }
+            val finalBytes = compact.toString().toByteArray(Charsets.UTF_8)
+            if (finalBytes.size > 1000) return
 
-            val msg = Message.Builder().setPayload(bytes).build()
+            val msg = Message.Builder().setPayload(finalBytes).build()
             client.send(dev, msg, object : SendCallback {
                 override fun onSendResult(resultCode: Int) {
                     if (resultCode == WearEngineErrorCode.ERROR_CODE_DEVICE_IS_NOT_CONNECTED) {
