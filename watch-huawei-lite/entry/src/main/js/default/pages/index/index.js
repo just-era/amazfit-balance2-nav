@@ -25,11 +25,23 @@ function formatEta(seconds) {
 
 export default {
   data: {
-    isRect: true,
-    topPadX: '16px',
-    topPadTop: '10px',
-    botPadX: '14px',
-    botPadBottom: '10px',
+    isRect: false,
+    scrW: '466px',
+    scrH: '466px',
+    topH: '112px',
+    topPadX: '64px',
+    topPadTop: '18px',
+    topTextW: '264px',
+    speedLeft: '16px',
+    midY: '204px',
+    zoomLeft: '396px',
+    zoomTop: '174px',
+    botH: '104px',
+    botTop: '362px',
+    botDividerTop: '359px',
+    botPadX: '54px',
+    botInnerW: '358px',
+    metricW: '116px',
     hasMap: false,
     mapSrc: '',
     distTurn: 'Siap',
@@ -37,12 +49,12 @@ export default {
     etaText: '-- mnt',
     totalDistText: '-- km',
     speedText: '0 km/j',
-    statusText: 'Menghubungkan Huawei Health...',
+    statusText: 'Menunggu HP...',
     hasSpeedLimit: false,
     speedLimit: 0,
     speedLimitText: '',
     overspeed: false,
-    dividerColor: '#1E344D',
+    dividerColor: '#00E5FF',
     speedSignBg: '#FFFFFF',
     speedSignText: '#0B0F14',
     speedColor: '#FFC107',
@@ -54,19 +66,41 @@ export default {
 
   p2pClient: null,
 
-  applyScreenShape(rect) {
+  applyScreenGeometry(w, h, isCircle) {
+    const sw = (w && w >= 240) ? Math.round(w) : 466
+    const sh = (h && h >= 240) ? Math.round(h) : 466
+    const rect = !isCircle && (sw !== sh)
     this.isRect = rect
-    if (rect) {
-      this.topPadX = '16px'
-      this.topPadTop = '10px'
-      this.botPadX = '14px'
-      this.botPadBottom = '10px'
-    } else {
-      this.topPadX = '76px'
-      this.topPadTop = '18px'
-      this.botPadX = '62px'
-      this.botPadBottom = '18px'
-    }
+    this.scrW = sw + 'px'
+    this.scrH = sh + 'px'
+
+    const topH = rect ? 104 : 112
+    const topPadX = rect ? 16 : Math.round(sw * 0.14)
+    const topPadTop = rect ? 8 : 18
+    const topTextW = Math.max(140, sw - topPadX * 2 - 64)
+
+    const botH = rect ? 96 : 104
+    const botTop = sh - botH
+    const botPadX = rect ? 14 : Math.round(sw * 0.12)
+    const botInnerW = Math.max(180, sw - botPadX * 2)
+    const metricW = Math.floor(botInnerW / 3)
+
+    const midCenter = topH + Math.floor((botTop - topH) / 2)
+
+    this.topH = topH + 'px'
+    this.topPadX = topPadX + 'px'
+    this.topPadTop = topPadTop + 'px'
+    this.topTextW = topTextW + 'px'
+    this.speedLeft = (rect ? 10 : 16) + 'px'
+    this.midY = (midCenter - 29) + 'px'
+    this.zoomLeft = (sw - 54 - (rect ? 10 : 16)) + 'px'
+    this.zoomTop = (midCenter - 59) + 'px'
+    this.botH = botH + 'px'
+    this.botTop = botTop + 'px'
+    this.botDividerTop = (botTop - 3) + 'px'
+    this.botPadX = botPadX + 'px'
+    this.botInnerW = botInnerW + 'px'
+    this.metricW = metricW + 'px'
   },
 
   onInit() {
@@ -74,10 +108,9 @@ export default {
     try {
       device.getInfo({
         success: (info) => {
-          if (info && info.screenShape) {
-            this.applyScreenShape(info.screenShape !== 'circle')
-          } else if (info && info.windowWidth && info.windowHeight) {
-            this.applyScreenShape(info.windowWidth !== info.windowHeight)
+          if (info) {
+            const isCircle = info.screenShape === 'circle'
+            this.applyScreenGeometry(info.windowWidth || 466, info.windowHeight || 466, isCircle)
           }
         }
       })
