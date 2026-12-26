@@ -312,16 +312,18 @@ object NavMapRenderer {
         headingDeg: Double,
         route: List<GeoPoint>?,
         zoom: Int = 16,
-        darkMode: Boolean = true
+        darkMode: Boolean = true,
+        waypoints: List<RouteWaypoint>? = null,
+        trailMode: Boolean = false
     ): ByteArray? {
         return try {
             val z = zoom.coerceIn(14, 18)
             val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            canvas.drawColor(if (darkMode) Color.parseColor("#0D1520") else Color.parseColor("#E8ECEF"))
+            canvas.drawColor(if (darkMode) Color.parseColor("#05080D") else Color.parseColor("#E8ECEF"))
 
             val cx = WIDTH / 2f
-            val cy = HEIGHT * 0.58f
+            val cy = HEIGHT * 0.56f
             val (userWorldX, userWorldY) = latLonToWorldPx(userPos.latitude, userPos.longitude, z)
 
             val centerTileX = floor(userWorldX / TILE_SIZE).toInt()
@@ -368,15 +370,19 @@ object NavMapRenderer {
 
                 val casingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    color = if (darkMode) Color.parseColor("#003B5C") else Color.parseColor("#0B2545")
+                    color = if (darkMode) Color.parseColor("#002B5C") else Color.parseColor("#0B2545")
                     strokeWidth = 13f
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                 }
                 val routePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    color = if (darkMode) Color.parseColor("#00E5FF") else Color.parseColor("#1A73E8")
-                    strokeWidth = 8f
+                    color = when {
+                        trailMode && darkMode -> Color.parseColor("#2196F3")
+                        darkMode -> Color.parseColor("#00E5FF")
+                        else -> Color.parseColor("#1A73E8")
+                    }
+                    strokeWidth = 8.5f
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                 }
@@ -384,27 +390,50 @@ object NavMapRenderer {
                 canvas.drawPath(path, routePaint)
             }
 
+            // Draw waypoint pins on the map (green pin with white ring)
+            if (!waypoints.isNullOrEmpty()) {
+                val wpRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.WHITE
+                }
+                val wpFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.parseColor("#00E676")
+                }
+                for (wp in waypoints) {
+                    val (wx, wy) = latLonToWorldPx(wp.location.latitude, wp.location.longitude, z)
+                    val sx = (wx - userWorldX).toFloat() + cx
+                    val sy = (wy - userWorldY).toFloat() + cy
+                    if (sx in -20f..(WIDTH + 20f) && sy in -20f..(HEIGHT + 20f)) {
+                        canvas.drawCircle(sx, sy, 8f, wpRing)
+                        canvas.drawCircle(sx, sy, 5.5f, wpFill)
+                    }
+                }
+            }
+
             canvas.restore()
 
             val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
-                color = if (darkMode) Color.parseColor("#5500E5FF") else Color.parseColor("#441A73E8")
+                color = if (trailMode) Color.parseColor("#332196F3")
+                else if (darkMode) Color.parseColor("#5500E5FF")
+                else Color.parseColor("#441A73E8")
             }
             val markerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
-                color = Color.parseColor("#00E676")
+                color = if (trailMode) Color.WHITE else Color.parseColor("#00E676")
             }
             val markerStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                color = Color.WHITE
+                color = if (trailMode) Color.parseColor("#0B0F14") else Color.WHITE
                 strokeWidth = 3f
                 strokeJoin = Paint.Join.ROUND
             }
 
             val arrow = Path().apply {
-                moveTo(cx, cy - 16f)
+                moveTo(cx, cy - 17f)
                 lineTo(cx + 12f, cy + 12f)
-                lineTo(cx, cy + 6f)
+                lineTo(cx, cy + 5f)
                 lineTo(cx - 12f, cy + 12f)
                 close()
             }

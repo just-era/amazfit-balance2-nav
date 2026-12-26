@@ -24,7 +24,7 @@ object NavLocalServer {
     @Volatile var onZoomRequested: ((Int) -> Unit)? = null
 
     private val currentJson = AtomicReference(
-        """{"active":false,"maneuver":"straight","distanceToTurn":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"speedLimit":0,"overspeed":false,"streetName":"","nextStreet":"","vehicle":"Motor","arrivalTime":"","zoom":16,"heading":0,"mapSeq":0,"routePoints":[]}"""
+        """{"active":false,"maneuver":"straight","distanceToTurn":0,"turnProgress":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"paceText":"--:--","speedLimit":0,"overspeed":false,"streetName":"","nextStreet":"","vehicle":"Motor","arrivalTime":"","zoom":16,"heading":0,"trailMode":false,"headingBack":false,"autoScreenOff":true,"wakeAlert":false,"nextWpName":"","nextWpDist":0,"nextWpClimb":0,"climbAhead":0,"descentAhead":0,"hasElevation":false,"elevBins":[],"mapSeq":0,"routePoints":[]}"""
     )
 
     fun updatePayload(json: String) {

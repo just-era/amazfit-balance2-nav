@@ -2,35 +2,64 @@
   <!-- 1. FULL-SCREEN AMOLED MAP IMAGE (bottom layer) -->
   <image class="map-img" src="{{ mapSrc }}" if="{{ hasMap }}" style="width: {{ scrW }}; height: {{ scrH }};"></image>
 
-  <!-- 2. TOP NAVIGATION HEADER (explicit Lite Wearable dimensions) -->
+  <!-- 2. TOP NAVIGATION HEADER (Next turn + distance + yellow progress bar) -->
   <div class="top-hud" style="left: 0px; top: 0px; width: {{ scrW }}; height: {{ topH }}; padding-left: {{ topPadX }}; padding-right: {{ topPadX }}; padding-top: {{ topPadTop }};">
-    <canvas id="arrowCanvas" ref="arrowCanvas" class="arrow-canvas"></canvas>
-    <div class="top-text-col" style="width: {{ topTextW }}; height: 76px;">
-      <text class="dist-turn" style="width: {{ topTextW }}; height: 42px;">{{ distTurn }}</text>
-      <text class="street-name" style="width: {{ topTextW }}; height: 30px;">{{ streetName }}</text>
+    <div class="top-row" style="width: {{ topRowW }}; height: 74px;">
+      <canvas id="arrowCanvas" ref="arrowCanvas" class="arrow-canvas"></canvas>
+      <div class="top-text-col" style="width: {{ topTextW }}; height: 74px;">
+        <text class="dist-turn" style="width: {{ topTextW }}; height: 40px;">{{ distTurn }}</text>
+        <text class="street-name" style="width: {{ topTextW }}; height: 28px;">{{ streetName }}</text>
+      </div>
+    </div>
+    <div class="turn-bar-bg" style="width: {{ barMaxW }}; height: 6px;">
+      <div class="turn-bar-fill" style="width: {{ turnBarW }}; height: 6px;"></div>
     </div>
   </div>
-  <div class="hud-divider" style="left: 0px; top: {{ topH }}; width: {{ scrW }}; height: 3px; background-color: {{ dividerColor }};"></div>
+  <div class="hud-divider" style="left: 0px; top: {{ topH }}; width: {{ scrW }}; height: 2px; background-color: {{ dividerColor }};"></div>
 
-  <!-- 3. SPEED LIMIT ROAD SIGN BADGE ON LEFT SIDE -->
+  <!-- 3a. LEFT TRAIL OVERLAY: Pace + Next Waypoint & Climb -->
+  <div class="trail-left" if="{{ showTrailHud }}" style="left: {{ speedLeft }}; top: {{ trailTop }};">
+    <text class="pace-text">{{ paceLabel }}</text>
+    <text class="wp-name" if="{{ hasWaypoint }}">{{ wpName }}</text>
+    <text class="wp-dist" if="{{ hasWaypoint }}">{{ wpDistText }}</text>
+    <text class="wp-climb" if="{{ hasWpClimb }}">{{ wpClimbText }}</text>
+  </div>
+
+  <!-- 3b. SPEED LIMIT ROAD SIGN BADGE ON LEFT SIDE (Road driving mode) -->
   <div class="speed-sign" if="{{ hasSpeedLimit }}" style="left: {{ speedLeft }}; top: {{ midY }}; background-color: {{ speedSignBg }};">
     <text class="speed-sign-text" style="color: {{ speedSignText }};">{{ speedLimitText }}</text>
   </div>
 
-  <!-- 4. FLOATING ZOOM + / - BUTTONS ON RIGHT SIDE -->
+  <!-- 4a. RIGHT TRAIL INFO: Finish/Start distance & Arrival Time -->
+  <div class="trail-right" if="{{ showTrailHud }}" style="left: {{ trailRightLeft }}; top: {{ trailTop }};">
+    <text class="right-dist">{{ totalDistText }}</text>
+    <text class="right-eta">{{ arrivalClock }}</text>
+  </div>
+
+  <!-- 4b. FLOATING ZOOM + / - BUTTONS ON RIGHT SIDE -->
   <div class="zoom-col" style="left: {{ zoomLeft }}; top: {{ zoomTop }};">
     <input type="button" class="zoom-btn" value="+" onclick="zoomIn" />
     <input type="button" class="zoom-btn-minus" value="-" onclick="zoomOut" />
   </div>
 
-  <!-- 5. BOTTOM TELEMETRY FOOTER (explicit Lite Wearable dimensions) -->
-  <div class="hud-divider" style="left: 0px; top: {{ botDividerTop }}; width: {{ scrW }}; height: 3px; background-color: {{ dividerColor }};"></div>
-  <div class="bottom-hud" style="left: 0px; top: {{ botTop }}; width: {{ scrW }}; height: {{ botH }}; padding-left: {{ botPadX }}; padding-right: {{ botPadX }};">
-    <div class="metrics-row" style="width: {{ botInnerW }}; height: 38px;">
+  <!-- 5. BOTTOM TELEMETRY FOOTER: Steepness Elevation Graph OR Road Telemetry -->
+  <div class="hud-divider" style="left: 0px; top: {{ botDividerTop }}; width: {{ scrW }}; height: 2px; background-color: {{ dividerColor }};"></div>
+  <div class="bottom-hud" onclick="toggleFooterMode" style="left: 0px; top: {{ botTop }}; width: {{ scrW }}; height: {{ botH }}; padding-left: {{ botPadX }}; padding-right: {{ botPadX }};">
+    <stack class="elev-wrap" if="{{ showElevGraph }}" style="width: {{ botInnerW }}; height: 88px;">
+      <canvas id="elevCanvas" ref="elevCanvas" class="elev-canvas" style="width: {{ botInnerW }}; height: 88px;"></canvas>
+      <text class="elev-label" style="width: {{ botInnerW }}; height: 34px; top: 38px;">{{ elevAheadText }}</text>
+    </stack>
+    <div class="metrics-row" if="{{ showRoadFooter }}" style="width: {{ botInnerW }}; height: 38px;">
       <text class="metric-eta" style="width: {{ metricW }}; height: 36px;">{{ etaText }}</text>
       <text class="metric-dist" style="width: {{ metricW }}; height: 36px;">{{ totalDistText }}</text>
       <text class="metric-speed" style="width: {{ metricW }}; height: 36px; color: {{ speedColor }};">{{ speedText }}</text>
     </div>
-    <text class="status-line" style="width: {{ botInnerW }}; height: 28px;">{{ statusText }}</text>
+    <text class="status-line" if="{{ showRoadFooter }}" style="width: {{ botInnerW }}; height: 28px;">{{ statusText }}</text>
+  </div>
+
+  <!-- 6. AMOLED AUTO SCREEN-OFF BATTERY SAVER CURTAIN -->
+  <div class="sleep-curtain" if="{{ isSleeping }}" onclick="wakeFromSleep" style="left: 0px; top: 0px; width: {{ scrW }}; height: {{ scrH }};">
+    <text class="sleep-title">Hemat Baterai</text>
+    <text class="sleep-sub">Ketuk / Tunggu Belokan</text>
   </div>
 </stack>

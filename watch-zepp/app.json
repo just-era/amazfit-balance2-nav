@@ -5,16 +5,17 @@
     "appName": "Amazfit Nav",
     "appType": "app",
     "version": {
-      "code": 5,
-      "name": "2.5.2"
+      "code": 6,
+      "name": "4.0.0"
     },
     "icon": "icon.png",
     "vender": "community",
-    "description": "Free turn-by-turn navigation, offline map & speed limit alerts for all Zepp OS 3.0+ Amazfit watches"
+    "description": "Free turn-by-turn, Hiking & Trail elevation profile, waypoints, Heading Back & Auto Screen-Off navigation for Zepp OS 3.0+"
   },
   "permissions": [
     "data:os.device.info",
-    "device:os.local_storage"
+    "device:os.local_storage",
+    "data:user.hd.heart_rate"
   ],
   "runtime": {
     "apiVersion": {

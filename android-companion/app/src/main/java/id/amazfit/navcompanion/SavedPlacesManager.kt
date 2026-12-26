@@ -41,6 +41,7 @@ object SavedPlacesManager {
     private const val KEY_HUAWEI_ENABLED = "huawei_wear_enabled"
     private const val KEY_HUAWEI_PKG = "huawei_watch_pkg"
     private const val KEY_HUAWEI_FP = "huawei_watch_fingerprint"
+    private const val KEY_AUTO_SCREEN_OFF = "watch_auto_screen_off"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
@@ -130,5 +131,12 @@ object SavedPlacesManager {
 
     fun setHuaweiWatchFingerprint(ctx: Context, fp: String) {
         prefs(ctx).edit().putString(KEY_HUAWEI_FP, fp.trim()).apply()
+    }
+
+    /** Battery-saver mode: watch dims/turns screen off on straight stretches and wakes on turn alerts. */
+    fun isAutoScreenOffEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_SCREEN_OFF, true)
+
+    fun setAutoScreenOffEnabled(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_SCREEN_OFF, enabled).apply()
     }
 }
