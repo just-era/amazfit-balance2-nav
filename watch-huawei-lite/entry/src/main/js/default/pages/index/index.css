@@ -7,37 +7,35 @@
 .map-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
-/* Rectangular screens (Huawei Watch Fit 5 / Fit 5 Pro / Fit 4 / Fit 3) */
-.top-hud-rect {
-  left: 0px;
-  top: 0px;
+.hud-layer {
   width: 100%;
-  height: 108px;
+  height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.top-wrap {
+  width: 100%;
+  flex-direction: column;
+}
+
+.top-hud {
+  width: 100%;
+  height: 112px;
   background-color: #E60B121C;
-  border-bottom-width: 3px;
   flex-direction: row;
   align-items: center;
-  padding-left: 18px;
-  padding-right: 18px;
+  padding-left: 16px;
+  padding-right: 16px;
   padding-top: 10px;
 }
 
-/* Round screens (Huawei Watch GT 3 / GT 4 / GT 5 / GT 6 / Watch 3-5) */
-.top-hud-round {
-  left: 0px;
-  top: 0px;
+.hud-divider {
   width: 100%;
-  height: 118px;
-  background-color: #E60B121C;
-  border-bottom-width: 3px;
-  flex-direction: row;
-  align-items: center;
-  padding-left: 88px;
-  padding-right: 76px;
-  padding-top: 18px;
+  height: 3px;
+  background-color: #1E344D;
 }
 
 .arrow-canvas {
@@ -53,7 +51,7 @@
 }
 
 .dist-turn {
-  font-size: 34px;
+  font-size: 32px;
   color: #FFFFFF;
 }
 
@@ -63,30 +61,46 @@
   text-overflow: ellipsis;
 }
 
+.mid-row {
+  width: 100%;
+  height: 140px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.speed-slot {
+  width: 60px;
+  height: 60px;
+  justify-content: center;
+  align-items: center;
+}
+
 .speed-sign {
-  left: 14px;
-  top: 205px;
   width: 56px;
   height: 56px;
   border-radius: 28px;
   border-width: 5px;
   border-color: #E53935;
+  background-color: #FFFFFF;
   justify-content: center;
   align-items: center;
 }
 
 .speed-sign-text {
   font-size: 22px;
+  color: #0B0F14;
   text-align: center;
 }
 
 .zoom-col {
-  right: 14px;
-  top: 175px;
-  width: 52px;
-  height: 116px;
+  width: 54px;
+  height: 118px;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
 }
 
 .zoom-btn {
@@ -100,37 +114,33 @@
   font-size: 28px;
 }
 
-.zoom-btn-gap {
+.zoom-btn-minus {
+  width: 50px;
+  height: 50px;
   margin-top: 12px;
+  border-radius: 25px;
+  background-color: #E60B121C;
+  border-width: 2px;
+  border-color: #243B53;
+  color: #FFFFFF;
+  font-size: 28px;
 }
 
-.bottom-hud-rect {
-  left: 0px;
-  bottom: 0px;
+.bottom-wrap {
   width: 100%;
-  height: 98px;
+  flex-direction: column;
+}
+
+.bottom-hud {
+  width: 100%;
+  height: 100px;
   background-color: #E60B121C;
-  border-top-width: 3px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding-left: 14px;
   padding-right: 14px;
-}
-
-.bottom-hud-round {
-  left: 0px;
-  bottom: 0px;
-  width: 100%;
-  height: 108px;
-  background-color: #E60B121C;
-  border-top-width: 3px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding-top: 10px;
-  padding-left: 68px;
-  padding-right: 68px;
+  padding-bottom: 10px;
 }
 
 .metrics-row {

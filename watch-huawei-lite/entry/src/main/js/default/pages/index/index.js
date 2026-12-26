@@ -26,6 +26,11 @@ function formatEta(seconds) {
 export default {
   data: {
     isRect: true,
+    topPadX: '16px',
+    topPadTop: '10px',
+    botPadX: '14px',
+    botPadBottom: '10px',
+    hasMap: false,
     mapSrc: '',
     distTurn: 'Siap',
     streetName: 'Buka app Android',
@@ -33,8 +38,14 @@ export default {
     totalDistText: '-- km',
     speedText: '0 km/j',
     statusText: 'Menghubungkan Huawei Health...',
+    hasSpeedLimit: false,
     speedLimit: 0,
+    speedLimitText: '',
     overspeed: false,
+    dividerColor: '#1E344D',
+    speedSignBg: '#FFFFFF',
+    speedSignText: '#0B0F14',
+    speedColor: '#FFC107',
     zoom: 16,
     lastManeuver: '',
     lastAlertKey: '',
@@ -43,15 +54,30 @@ export default {
 
   p2pClient: null,
 
+  applyScreenShape(rect) {
+    this.isRect = rect
+    if (rect) {
+      this.topPadX = '16px'
+      this.topPadTop = '10px'
+      this.botPadX = '14px'
+      this.botPadBottom = '10px'
+    } else {
+      this.topPadX = '76px'
+      this.topPadTop = '18px'
+      this.botPadX = '62px'
+      this.botPadBottom = '18px'
+    }
+  },
+
   onInit() {
-    // Auto-detect Huawei Watch Fit (rect) vs Watch GT / Watch (circle)
+    // Auto-detect Huawei Watch Fit (rect 408x480) vs Watch GT / Watch (circle 466x466)
     try {
       device.getInfo({
         success: (info) => {
           if (info && info.screenShape) {
-            this.isRect = info.screenShape !== 'circle'
+            this.applyScreenShape(info.screenShape !== 'circle')
           } else if (info && info.windowWidth && info.windowHeight) {
-            this.isRect = info.windowWidth !== info.windowHeight
+            this.applyScreenShape(info.windowWidth !== info.windowHeight)
           }
         }
       })
@@ -100,6 +126,7 @@ export default {
           if (data.isFileType && data.name) {
             // Received rendered AMOLED map PNG (alternating huawei_map_0.png / huawei_map_1.png)
             this.mapSrc = 'internal://app/' + data.name
+            this.hasMap = true
             return
           }
           const raw = typeof data === 'string' ? data : (data.message || '')
@@ -119,7 +146,13 @@ export default {
     const limit = typeof nav.speedLimit === 'number' ? nav.speedLimit : 0
     const over = Boolean(nav.overspeed && limit > 0)
     this.speedLimit = limit
+    this.hasSpeedLimit = limit > 0
+    this.speedLimitText = limit > 0 ? String(limit) : ''
     this.overspeed = over
+    this.dividerColor = over ? '#FF3B30' : '#1E344D'
+    this.speedSignBg = over ? '#FFEBEE' : '#FFFFFF'
+    this.speedSignText = over ? '#D50000' : '#0B0F14'
+    this.speedColor = over ? '#FF3B30' : '#FFC107'
     if (typeof nav.zoom === 'number' && nav.zoom >= 14 && nav.zoom <= 18) {
       this.zoom = nav.zoom
     }
