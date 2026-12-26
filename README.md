@@ -1,11 +1,11 @@
 <div align="center">
   <img src="watch-zepp/assets/balance-2/icon.png" alt="Amazfit & Huawei Nav Logo" width="120" />
-  <h1>Amazfit &amp; Huawei Watch Nav (v4.0)</h1>
-  <p><strong>Aplikasi Navigasi Turn-by-Turn, Hiking &amp; Trail GPX, Profil Elevasi Kemiringan, Auto Heading Back &amp; Auto Screen-Off 100% Gratis (Rp 0) untuk Semua Amazfit Zepp OS 3.0+ &amp; Semua Huawei Watch (Fit 5/4/3, GT 3–6, Watch 3–6)</strong></p>
+  <h1>Amazfit &amp; Huawei Watch Nav (v5.0)</h1>
+  <p><strong>Aplikasi Navigasi All-in-One: Touring Motor Multi-Stop, Bersepeda ClimbPro, Hiking GPX, POI SPBU/Masjid, Cuaca Tujuan, Kompas Lock, Off-Route Alert &amp; Auto Screen-Off — 100% Gratis (Rp 0) untuk Semua Amazfit Zepp OS 3.0+ &amp; Huawei Watch</strong></p>
 
   <p>
     <a href="https://github.com/just-era/amazfit-balance2-nav/raw/builds/dist/amazfit-balance2-nav.apk">
-      <img src="https://img.shields.io/badge/Download-APK%20v4.0-00E676?style=for-the-badge&logo=android&logoColor=0B0F14" alt="Download APK v4.0" />
+      <img src="https://img.shields.io/badge/Download-APK%20v5.0-00E676?style=for-the-badge&logo=android&logoColor=0B0F14" alt="Download APK v5.0" />
     </a>
     <img src="https://img.shields.io/badge/Biaya-100%25%20Gratis%20(No%20API%20Key)-00E5FF?style=for-the-badge" alt="100% Free" />
     <img src="https://img.shields.io/badge/Amazfit-28%20Model%20Zepp%20OS%203.0%2B-1A73E8?style=for-the-badge" alt="Zepp OS 3.0+" />
@@ -15,39 +15,39 @@
     </a>
   </p>
 
-  <img src="docs/images/v4-ecosystem-banner.jpg" alt="Amazfit & Huawei Watch Nav v4.0 Ecosystem" width="100%" />
+  <img src="docs/images/v5-touring-cycling-showcase.jpg" alt="Amazfit & Huawei Watch Nav v5.0" width="100%" />
 </div>
 
 ---
 
 ## Ringkasan
 
-**Amazfit & Huawei Watch Nav (v4.0)** adalah ekosistem navigasi *open-source* 100% gratis tanpa langganan dan tanpa API key berbayar (sebagai alternatif gratis G Navigation & Garmin ClimbPro). Satu aplikasi Android Companion menggerakkan:
-- **Semua 28 jam Amazfit Zepp OS 3.0+** (Balance, Balance 2/3, T-Rex 3/Pro/Ultra, Cheetah, Active, GTR 4, GTS 4, Falcon, Bip 5/6/Max) dengan peta full-screen adaptif, sensor detak jantung langsung, dan profil elevasi.
-- **Semua jam Huawei Watch** (**Watch Fit 5 / Fit 5 Pro / Fit 4 / Fit 3**, **Watch GT 3 / 4 / 5 / 6**, **Ultimate**, **D2**, serta **Watch 3 / 4 / 5 / 6 HarmonyOS NEXT**) via **Huawei Wear Engine SDK** — lengkap dengan proyek **Lite Wearable JS** & **HarmonyOS 5+ ArkTS**!
-- **Mode Notifikasi Universal** untuk jam generasi lama / lintas merek (**Amazfit GTR 1 / GTR 2 / GTS 2e**, Huawei tanpa sideload, Xiaomi, Garmin, dll.).
+**Amazfit & Huawei Watch Nav (v5.0)** adalah ekosistem navigasi *open-source* 100% gratis tanpa langganan dan tanpa API key berbayar (alternatif gratis G Navigation, Garmin Edge/Fenix ClimbPro & Kurviger). Satu aplikasi Android Companion menggerakkan:
+- **Semua 28 jam Amazfit Zepp OS 3.0+** (Balance, Balance 2/3, T-Rex 3/Pro/Ultra, Cheetah, Active, GTR 4, GTS 4, Falcon, Bip 5/6/Max).
+- **Semua jam Huawei Watch** (**Watch Fit 5 / Fit 4 / Fit 3**, **Watch GT 3–6**, **Ultimate**, **D2**, serta **Watch 3–6 HarmonyOS NEXT**) via **Huawei Wear Engine SDK**.
+- **Mode Notifikasi Universal** untuk jam lama / lintas merek (**Amazfit GTR 1/2, GTS 2e**, Xiaomi, Garmin, dll.).
 
 <p align="center">
-  <img src="docs/images/v4-hiking-trail.jpg" alt="Hiking & Trail HUD v4.0" width="48%" />
-  <img src="docs/images/v4-battery-heading-back.jpg" alt="Smart Auto Screen-Off & Heading Back v4.0" width="48%" />
+  <img src="docs/images/v4-hiking-trail.jpg" alt="Hiking & Trail HUD" width="32%" />
+  <img src="docs/images/v4-battery-heading-back.jpg" alt="Auto Screen-Off & Heading Back" width="32%" />
+  <img src="docs/images/v5-offroute-compass-lock.jpg" alt="v5.0 Off-Route Alert & Compass Lock" width="32%" />
 </p>
 
 ---
 
-## Fitur Utama (v4.0 — Hiking & Trail Pro + Smart Battery Saver)
+## Fitur Utama (v5.0 — All-in-One Touring, Cycling & Trail Pro)
 
 | Kategori | Fitur |
 | :--- | :--- |
-| **⛰️ Hiking, Trail & Import GPX (Baru v4.0)** | Mode **⛰️ Hike** khusus jalur setapak/gunung + tombol **⛰️ GPX** untuk impor file `.gpx` lengkap dengan *waypoints* (`Pos 1`, `Kandang Badak`, `Summit`), jarak & sisa tanjakan (`↑ 287 m`), serta *mini compass* dan jam tiba (`HH:mm`). |
-| **📈 Profil Elevasi Berwarna (Baru v4.0)** | Grafik elevasi real-time di bagian bawah layar jam yang diwarnai berdasarkan kemiringan (**Hijau** = landai/turunan, **Kuning** = sedang, **Oranye** = curam, **Merah** = sangat curam) + total tanjakan (`↑ 291 m`) / turunan (`↓ 106 m`). Sumber data dari `<ele>` GPX atau Open-Meteo Elevation API gratis. |
-| **❤️ Detak Jantung & Pace Live (Baru v4.0)** | Sensor detak jantung *real-time* (`♥ 134`) langsung di layar peta Amazfit (ketuk untuk tukar antara HR & Pace `min/km`) serta Pace otomatis di Huawei Watch. |
-| **↩️ Auto Heading Back (Baru v4.0)** | Deteksi otomatis saat Anda berbalik arah di jalur trail (atau tekan 1-tap **`🔄 Balik`**): otomatis membalik rute, mengubah profil elevasi menjadi sisa turunan (`↓ 106 m`), dan memandu kembali ke titik **Start**. |
-| **🔋 Auto Screen Off + Wake-on-Turn (Baru v4.0)** | Mode hemat baterai pintar di **Amazfit, Huawei Lite & ArkTS**: layar jam otomatis redup/mati (AMOLED hitam pekat) saat jalan lurus, dan **otomatis menyala + bergetar** saat mendekati belokan (`≤ 120 m`), waypoint (`≤ 80 m`), batas kecepatan, atau balik arah! |
-| **🗺️ Peta Full-Screen di Jam** | Peta OpenStreetMap nyata (*heading-up*), garis rute biru/cyan, pin waypoint, progress bar belokan kuning, tombol zoom **`+` / `-`** (serta putar **Digital Crown** pada Huawei Watch ArkTS). |
-| **⌚ Multi-Brand: Amazfit + Huawei** | Satu Android Companion melayani **28 jam Amazfit Zepp OS 3.0+** (via BLE Side Service) **DAN semua Huawei Watch** (Fit 5/4/3, GT 3–6, Ultimate, D2, Watch 3–6 via Huawei Wear Engine P2P & File Transfer) secara bersamaan. |
-| **🔍 Pencarian & 5 Mode Rute** | Autocomplete lokasi, tekan lama peta, pilihan **Mobil**, **Motor (bebas tol)**, **Jalan Kaki**, **Hiking / Trail**, dan **Bus**, lengkap dengan rute alternatif & *auto-reroute* (terproteksi untuk GPX offline). |
-| **📥 Peta Offline Bersama** | Unduh peta **sepanjang rute** (`📥 Offline`) atau **area sekitar 3.5 km** (`⚙️ Pengaturan`). Cache dipakai bersama oleh HP, Amazfit, dan Huawei Watch — tetap jalan penuh tanpa sinyal di gunung. |
-| **🚨 Peringatan Batas Kecepatan & Suara** | Deteksi batas kecepatan otomatis (40–100 km/j) di mode berkendara, peringatan getar 2×, panduan suara Bahasa Indonesia (TTS), dan **Mode Notifikasi Universal** (GTR 1/2, GTS 2e, Xiaomi, Garmin). |
+| **🚴 Mode Bersepeda / Gowes (Baru v5.0)** | Engine routing **Valhalla `bicycle`** khusus jalur tenang/sepeda + HUD jam dengan **Kecepatan (`km/j`) + Detak Jantung Live (`♥ bpm`) + Grafik Tanjakan *ClimbPro*** berwarna. |
+| **🏍️ Touring Motor Multi-Stop + Ekspor `.gpx` (Baru v5.0)** | Tambah banyak titik singgah (**`➕ Singgah`**) langsung di peta HP (bebas tol otomatis), **simpan & ekspor rute ke `.gpx`** (`💾 Ekspor GPX`) untuk dibagikan ke grup touring, serta pilih mode saat import `.gpx` (**Motor / Sepeda / Hiking**). |
+| **⛽ Cari POI Sekitar Rute (Baru v5.0)** | Pencarian 1-tap via **Overpass OSM (gratis)** untuk **⛽ SPBU**, **🕌 Masjid**, **☕ Rest Area/Kafe**, **🔧 Bengkel**, dan **🏥 Klinik/RS** terdekat — bisa langsung dijadikan tujuan atau titik singgah. |
+| **🌦️ Cuaca & Peluang Hujan Tujuan (Baru v5.0)** | Pratinjau rute otomatis menampilkan **suhu, kondisi cuaca, peluang hujan (%), dan angin** di titik tujuan/puncak via **Open-Meteo (gratis)**. |
+| **📊 Rekam Jejak & Ekspor GPX Strava (Baru v5.0)** | Tombol **`⏺️ Rekam`** merekam jarak, durasi, kecepatan maks, dan total tanjakan (`↑ m`) lalu diekspor ke **`.gpx` siap upload ke Strava**. |
+| **⚠️ Peringatan Keluar Jalur GPX Offline (Baru v5.0)** | Saat melenceng `> 55 m` dari jalur `.gpx` offline, jam otomatis **bangun dari Auto Screen-Off + getar 2× + banner merah `"Keluar Jalur"`** + peringatan suara HP. |
+| **🧭 Kompas Magnetometer & 1-Tap North-Up Lock** | Sensor magnetometer HP menjaga arah peta akurat meski berhenti di persimpangan; ketuk ikon kompas di jam/HP untuk toggle **`Heading-Up` ↔ `🔒 North-Up Lock`**. |
+| **⛰️ Hiking, Trail, Elevasi & Auto Heading Back** | Grafik elevasi berwarna kemiringan (**Hijau–Kuning–Oranye–Merah**), *next waypoint* (`Summit • ↑ 287 m`), dan deteksi balik arah otomatis (**`Heading back`** → `Start`). |
+| **🔋 Auto Screen Off + Wake-on-Turn** | Hemat baterai AMOLED maksimal: layar jam redup/mati saat lurus dan **otomatis menyala + bergetar** saat mendekati belokan (`≤ 120 m`), waypoint, keluar jalur, atau overspeed. |
 
 ---
 

@@ -17,6 +17,7 @@ enum class VehicleMode(
 ) {
     CAR("car", "Mobil", "Mobil", "auto", "driving"),
     MOTORCYCLE("motorcycle", "Motor", "Motor", "motor_scooter", "driving"),
+    BIKE("bike", "Bersepeda", "Sepeda", "bicycle", "bike"),
     WALK("walk", "Jalan Kaki", "Jalan", "pedestrian", "foot"),
     HIKE("hike", "Hiking / Trail", "Hiking", "pedestrian", "foot"),
     BUS("bus", "Bus", "Bus", "bus", "driving")
@@ -169,12 +170,13 @@ object OsmRouter {
         start: GeoPoint,
         end: GeoPoint,
         mode: VehicleMode,
-        avoidTolls: Boolean
+        avoidTolls: Boolean,
+        viaPoints: List<GeoPoint> = emptyList()
     ): List<RouteResult> {
-        val valhallaRoutes = tryFetchValhalla(start, end, mode, avoidTolls)
+        val valhallaRoutes = tryFetchValhalla(start, end, mode, avoidTolls, viaPoints)
         if (valhallaRoutes.isNotEmpty()) return valhallaRoutes
 
-        val osrm = tryFetchOsrm(start, end, mode)
+        val osrm = tryFetchOsrm(start, end, mode, viaPoints)
         return if (osrm != null) listOf(osrm) else emptyList()
     }
 
@@ -182,7 +184,8 @@ object OsmRouter {
         start: GeoPoint,
         end: GeoPoint,
         mode: VehicleMode,
-        avoidTolls: Boolean
+        avoidTolls: Boolean,
+        viaPoints: List<GeoPoint> = emptyList()
     ): List<RouteResult> {
         var conn: HttpURLConnection? = null
         return try {
@@ -209,6 +212,18 @@ object OsmRouter {
                             put("use_highways", 0.0)
                             put("use_primary", 0.7)
                             put("top_speed", 70)
+                        }
+                    )
+                }
+                VehicleMode.BIKE -> {
+                    costingOptions.put(
+                        "bicycle",
+                        JSONObject().apply {
+                            put("bicycle_type", "Hybrid")
+                            put("cycling_speed", 20.0)
+                            put("use_roads", 0.45)
+                            put("use_hills", 0.5)
+                            put("avoid_bad_surfaces", 0.4)
                         }
                     )
                 }
@@ -243,23 +258,27 @@ object OsmRouter {
                 }
             }
 
-            val reqBody = JSONObject().apply {
-                put(
-                    "locations",
-                    JSONArray().apply {
-                        put(JSONObject().apply {
-                            put("lat", start.latitude)
-                            put("lon", start.longitude)
-                        })
-                        put(JSONObject().apply {
-                            put("lat", end.latitude)
-                            put("lon", end.longitude)
-                        })
+            val allPts = mutableListOf(start)
+            allPts.addAll(viaPoints)
+            allPts.add(end)
+
+            val locationsArr = JSONArray()
+            for (i in allPts.indices) {
+                val p = allPts[i]
+                locationsArr.put(JSONObject().apply {
+                    put("lat", p.latitude)
+                    put("lon", p.longitude)
+                    if (i > 0 && i < allPts.lastIndex) {
+                        put("type", "break")
                     }
-                )
+                })
+            }
+
+            val reqBody = JSONObject().apply {
+                put("locations", locationsArr)
                 put("costing", mode.valhallaCosting)
                 put("costing_options", costingOptions)
-                put("alternates", 1)
+                put("alternates", if (viaPoints.isEmpty()) 1 else 0)
                 put(
                     "directions_options",
                     JSONObject().apply {
@@ -308,41 +327,58 @@ object OsmRouter {
     private fun parseValhallaTrip(trip: JSONObject, mode: VehicleMode, label: String): RouteResult? {
         val legs = trip.optJSONArray("legs") ?: return null
         if (legs.length() == 0) return null
-        val leg = legs.getJSONObject(0)
-        val shapeStr = leg.optString("shape", "")
-        if (shapeStr.isBlank()) return null
 
-        val geometry = decodePolyline6(shapeStr)
+        val geometry = ArrayList<GeoPoint>()
+        val steps = ArrayList<NavStep>()
+
+        for (legIdx in 0 until legs.length()) {
+            val leg = legs.getJSONObject(legIdx)
+            val shapeStr = leg.optString("shape", "")
+            if (shapeStr.isBlank()) continue
+            val legGeom = decodePolyline6(shapeStr)
+            if (legGeom.size < 2) continue
+
+            val offset = if (geometry.isEmpty()) 0 else geometry.size - 1
+            if (geometry.isEmpty()) {
+                geometry.addAll(legGeom)
+            } else {
+                geometry.addAll(legGeom.drop(1))
+            }
+
+            val maneuvers = leg.optJSONArray("maneuvers")
+            if (maneuvers != null) {
+                for (i in 0 until maneuvers.length()) {
+                    val m = maneuvers.getJSONObject(i)
+                    val typeCode = m.optInt("type", 8)
+                    val localIdx = m.optInt("begin_shape_index", 0).coerceIn(0, legGeom.lastIndex)
+                    val globalIdx = (offset + localIdx).coerceIn(0, geometry.lastIndex)
+                    val streetArr = m.optJSONArray("street_names")
+                    val street = if (streetArr != null && streetArr.length() > 0) {
+                        streetArr.optString(0, "")
+                    } else ""
+                    val mappedMan = mapValhallaManeuver(typeCode)
+                    // Avoid duplicate intermediate "arrive" steps except at the final leg
+                    if (mappedMan == "arrive" && legIdx < legs.length() - 1) continue
+                    val instruction = m.optString("instruction", "").ifBlank {
+                        buildIndonesianInstruction(mappedMan, street)
+                    }
+                    steps.add(
+                        NavStep(
+                            maneuver = mappedMan,
+                            streetName = street,
+                            instruction = instruction,
+                            location = geometry[globalIdx],
+                            shapeIndex = globalIdx,
+                            distanceMeters = m.optDouble("length", 0.0) * 1000.0,
+                            durationSeconds = m.optDouble("time", 0.0)
+                        )
+                    )
+                }
+            }
+        }
         if (geometry.size < 2) return null
         val cumulative = buildCumulativeMeters(geometry)
 
-        val steps = ArrayList<NavStep>()
-        val maneuvers = leg.optJSONArray("maneuvers")
-        if (maneuvers != null) {
-            for (i in 0 until maneuvers.length()) {
-                val m = maneuvers.getJSONObject(i)
-                val typeCode = m.optInt("type", 8)
-                val beginIdx = m.optInt("begin_shape_index", 0).coerceIn(0, geometry.lastIndex)
-                val streetArr = m.optJSONArray("street_names")
-                val street = if (streetArr != null && streetArr.length() > 0) {
-                    streetArr.optString(0, "")
-                } else ""
-                val instruction = m.optString("instruction", "").ifBlank {
-                    buildIndonesianInstruction(mapValhallaManeuver(typeCode), street)
-                }
-                steps.add(
-                    NavStep(
-                        maneuver = mapValhallaManeuver(typeCode),
-                        streetName = street,
-                        instruction = instruction,
-                        location = geometry[beginIdx],
-                        shapeIndex = beginIdx,
-                        distanceMeters = m.optDouble("length", 0.0) * 1000.0,
-                        durationSeconds = m.optDouble("time", 0.0)
-                    )
-                )
-            }
-        }
         val summary = trip.optJSONObject("summary")
         val totalDist = (summary?.optDouble("length", 0.0) ?: 0.0) * 1000.0
         val totalDur = summary?.optDouble("time", 0.0) ?: 0.0
@@ -359,16 +395,24 @@ object OsmRouter {
         )
     }
 
-    private fun tryFetchOsrm(start: GeoPoint, end: GeoPoint, mode: VehicleMode): RouteResult? {
+    private fun tryFetchOsrm(
+        start: GeoPoint,
+        end: GeoPoint,
+        mode: VehicleMode,
+        viaPoints: List<GeoPoint> = emptyList()
+    ): RouteResult? {
         var conn: HttpURLConnection? = null
         return try {
+            val allPts = mutableListOf(start)
+            allPts.addAll(viaPoints)
+            allPts.add(end)
+            val coordsPath = allPts.joinToString(";") { "${it.longitude},${it.latitude}" }
             val urlStr =
-                "https://router.project-osrm.org/route/v1/${mode.osrmProfile}/" +
-                    "${start.longitude},${start.latitude};${end.longitude},${end.latitude}" +
+                "https://router.project-osrm.org/route/v1/${mode.osrmProfile}/$coordsPath" +
                     "?steps=true&geometries=geojson&overview=full"
             conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "AmazfitNavCompanion/2.0 (Android)")
+                setRequestProperty("User-Agent", USER_AGENT)
                 connectTimeout = 10000
                 readTimeout = 10000
             }
@@ -388,14 +432,15 @@ object OsmRouter {
 
             val steps = ArrayList<NavStep>()
             val legs = route.getJSONArray("legs")
-            if (legs.length() > 0) {
-                val stepsJson = legs.getJSONObject(0).getJSONArray("steps")
+            for (legIdx in 0 until legs.length()) {
+                val stepsJson = legs.getJSONObject(legIdx).getJSONArray("steps")
                 for (i in 0 until stepsJson.length()) {
                     val s = stepsJson.getJSONObject(i)
                     val man = s.getJSONObject("maneuver")
                     val loc = man.getJSONArray("location")
                     val pt = GeoPoint(loc.getDouble(1), loc.getDouble(0))
                     val maneuver = mapOsrmManeuver(man.optString("type", "turn"), man.optString("modifier", "straight"))
+                    if (maneuver == "arrive" && legIdx < legs.length() - 1) continue
                     val street = s.optString("name", "")
                     val (idx, _) = findClosestPoint(pt, geometry)
                     steps.add(

@@ -30,6 +30,8 @@ interface NavPayload {
   northUp?: boolean;
   trailMode?: boolean;
   headingBack?: boolean;
+  offRoute?: boolean;
+  offRouteDist?: number;
   autoScreenOff?: boolean;
   wakeAlert?: boolean;
   nextWpName?: string;
@@ -290,9 +292,21 @@ struct Index {
       this.drawManeuverArrow(maneuver, isTrail);
     }
 
+    const isOffRoute = Boolean(nav.offRoute);
+    const isBike = nav.vehicle === 'Sepeda';
     const isHbBanner = isHeadingBack && nav.nextStreet === 'Heading back';
-    this.distTurn = isHbBanner ? 'Heading back' : formatDistance(nav.distanceToTurn);
-    this.streetName = isHbBanner ? 'Kembali ke Start' : (nav.nextStreet || nav.streetName || 'Ikuti rute');
+    if (isOffRoute) {
+      this.distTurn = 'Keluar Jalur';
+      this.streetName = `Kembali ${nav.offRouteDist ?? 0} m ke rute`;
+      this.overspeed = true;
+      if (now - this.lastOverspeedVibMs > 15000) {
+        this.lastOverspeedVibMs = now;
+        this.vibrateDouble();
+      }
+    } else {
+      this.distTurn = isHbBanner ? 'Heading back' : formatDistance(nav.distanceToTurn);
+      this.streetName = isHbBanner ? 'Kembali ke Start' : (nav.nextStreet || nav.streetName || 'Ikuti rute');
+    }
     this.turnProgress = Math.max(5, Math.min(100, nav.turnProgress ?? 20));
     this.etaText = formatEta(nav.etaSeconds);
     this.totalDistText = formatDistance(nav.totalDistance);
@@ -302,7 +316,7 @@ struct Index {
 
     this.showTrailHud = isTrail;
     if (isTrail) {
-      this.paceLabel = `⚡ ${nav.paceText || '--:--'}`;
+      this.paceLabel = isBike ? `🚴 ${Math.round(nav.speedKmh ?? 0)} km/j` : `⚡ ${nav.paceText || '--:--'}`;
       this.wpName = nav.nextWpName || (isHeadingBack ? 'Start' : '');
       this.wpDistText = nav.nextWpName ? formatDistance(nav.nextWpDist) : '';
       this.wpClimbText = (nav.nextWpName && (nav.nextWpClimb ?? 0) > 0) ? `↑ ${nav.nextWpClimb} m` : '';

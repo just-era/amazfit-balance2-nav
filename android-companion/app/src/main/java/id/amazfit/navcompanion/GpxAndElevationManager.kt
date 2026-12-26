@@ -46,7 +46,11 @@ object GpxAndElevationManager {
      * Parses a standard GPX file (<trkpt>, <rtept>, <wpt>) into a full RouteResult
      * with elevations, waypoints, and auto-generated turn-by-turn steps.
      */
-    fun parseGpx(inputStream: InputStream, fallbackName: String): RouteResult? {
+    fun parseGpx(
+        inputStream: InputStream,
+        fallbackName: String,
+        targetMode: VehicleMode = VehicleMode.HIKE
+    ): RouteResult? {
         val trackPts = mutableListOf<GeoPoint>()
         val trackEles = mutableListOf<Double>()
         val rawWaypoints = mutableListOf<RouteWaypoint>()
@@ -160,13 +164,18 @@ object GpxAndElevationManager {
 
         val projectedWps = projectWaypoints(rawWaypoints, geom, eleArray, hasValidEle)
         val steps = generateTrailTurnSteps(geom, cum, trackName.ifBlank { fallbackName })
-        // Estimate hiking speed ~ 3.5 km/h (~0.97 m/s) + Naismith's rule (1 hr per 600m climb)
         val totalClimb = if (hasValidEle) computeTotalClimb(eleArray) else 0.0
-        val durationSec = (totalDist / 0.97) + (totalClimb / 600.0) * 3600.0
+        val durationSec = when (targetMode) {
+            VehicleMode.MOTORCYCLE -> totalDist / 13.3 // ~48 km/h touring average
+            VehicleMode.CAR -> totalDist / 15.0        // ~54 km/h
+            VehicleMode.BIKE -> (totalDist / 5.2) + (totalClimb / 450.0) * 1800.0 // ~18.7 km/h + climb penalty
+            VehicleMode.WALK -> totalDist / 1.3
+            else -> (totalDist / 0.97) + (totalClimb / 600.0) * 3600.0 // Hiking + Naismith's rule
+        }
 
         val label = trackName.ifBlank { fallbackName.removeSuffix(".gpx").removeSuffix(".GPX") }
         return RouteResult(
-            mode = VehicleMode.HIKE,
+            mode = targetMode,
             geometry = geom,
             cumulativeMeters = cum,
             steps = steps,
@@ -177,6 +186,45 @@ object GpxAndElevationManager {
             elevations = if (hasValidEle) eleArray else DoubleArray(0),
             waypoints = projectedWps
         )
+    }
+
+    /**
+     * Exports any planned or active RouteResult (with waypoints & elevations) to a standard GPX 1.1 XML string.
+     */
+    fun exportRouteToGpx(route: RouteResult, title: String): String {
+        val safeTitle = escapeXml(title.ifBlank { "Amazfit Nav Route" })
+        val sb = StringBuilder(route.geometry.size * 64 + 512)
+        sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+        sb.append("<gpx version=\"1.1\" creator=\"Amazfit &amp; Huawei Watch Nav v5.0\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
+        sb.append("  <metadata><name>").append(safeTitle).append("</name></metadata>\n")
+
+        for (wp in route.waypoints) {
+            sb.append(String.format(Locale.US, "  <wpt lat=\"%.6f\" lon=\"%.6f\">", wp.location.latitude, wp.location.longitude))
+            if (!wp.elevationM.isNaN()) {
+                sb.append(String.format(Locale.US, "<ele>%.1f</ele>", wp.elevationM))
+            }
+            sb.append("<name>").append(escapeXml(wp.name)).append("</name></wpt>\n")
+        }
+
+        sb.append("  <trk>\n    <name>").append(safeTitle).append("</name>\n    <trkseg>\n")
+        val hasEle = route.elevations.size == route.geometry.size
+        for (i in route.geometry.indices) {
+            val pt = route.geometry[i]
+            sb.append(String.format(Locale.US, "      <trkpt lat=\"%.6f\" lon=\"%.6f\">", pt.latitude, pt.longitude))
+            if (hasEle && !route.elevations[i].isNaN()) {
+                sb.append(String.format(Locale.US, "<ele>%.1f</ele>", route.elevations[i]))
+            }
+            sb.append("</trkpt>\n")
+        }
+        sb.append("    </trkseg>\n  </trk>\n</gpx>\n")
+        return sb.toString()
+    }
+
+    private fun escapeXml(s: String): String {
+        return s.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
     }
 
     private fun safeNextText(parser: XmlPullParser): String {
@@ -302,7 +350,9 @@ object GpxAndElevationManager {
         val speedMs = when (original.mode) {
             VehicleMode.HIKE -> 1.05
             VehicleMode.WALK -> 1.25
-            else -> 8.0
+            VehicleMode.BIKE -> 5.2
+            VehicleMode.MOTORCYCLE -> 13.3
+            else -> 12.0
         }
         val durationSec = totalDist / speedMs
 

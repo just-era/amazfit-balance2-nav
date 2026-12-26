@@ -811,7 +811,9 @@ Page(
           this.state.lastManeuver = 'idle'
           drawManeuverIcon(w.arrowCanvas, 'idle', false)
         }
+        w.distTurn.setProperty(prop.COLOR, 0xffffff)
         w.distTurn.setProperty(prop.TEXT, 'Siap')
+        if (w.topDivider) w.topDivider.setProperty(prop.COLOR, 0x1e344d)
         w.street.setProperty(prop.TEXT, 'Pilih tujuan / GPX di HP')
         w.turnBarFill.setProperty(prop.W, s(8))
         w.hrPaceText.setProperty(prop.TEXT, '')
@@ -859,6 +861,8 @@ Page(
 
       const isTrail = Boolean(nav.trailMode)
       const isHeadingBack = Boolean(nav.headingBack)
+      const isOffRoute = Boolean(nav.offRoute)
+      const isBike = nav.vehicle === 'Sepeda'
       const maneuver = nav.maneuver || 'straight'
       const manKey = maneuver + (isTrail ? '_t' : '_r')
       if (this.state.lastManeuver !== manKey) {
@@ -867,25 +871,39 @@ Page(
       }
 
       const isHeadingBackBanner = isHeadingBack && nav.nextStreet === 'Heading back'
-      w.distTurn.setProperty(
-        prop.TEXT,
-        isHeadingBackBanner ? 'Heading back' : formatDistance(nav.distanceToTurn)
-      )
-      w.street.setProperty(
-        prop.TEXT,
-        isHeadingBackBanner ? 'Kembali ke Start' : (nav.nextStreet || nav.streetName || 'Ikuti rute')
-      )
+      if (isOffRoute) {
+        w.distTurn.setProperty(prop.TEXT, 'Keluar Jalur')
+        w.distTurn.setProperty(prop.COLOR, 0xff3b30)
+        w.street.setProperty(prop.TEXT, 'Kembali ' + (nav.offRouteDist || 0) + ' m ke rute')
+        if (w.topDivider) w.topDivider.setProperty(prop.COLOR, 0xff3b30)
+        if (now - this.state.lastOverspeedVibMs > 15000) {
+          this.state.lastOverspeedVibMs = now
+          this.vibrateDouble()
+        }
+      } else {
+        w.distTurn.setProperty(prop.COLOR, 0xffffff)
+        if (w.topDivider && !nav.overspeed) w.topDivider.setProperty(prop.COLOR, 0x1e344d)
+        w.distTurn.setProperty(
+          prop.TEXT,
+          isHeadingBackBanner ? 'Heading back' : formatDistance(nav.distanceToTurn)
+        )
+        w.street.setProperty(
+          prop.TEXT,
+          isHeadingBackBanner ? 'Kembali ke Start' : (nav.nextStreet || nav.streetName || 'Ikuti rute')
+        )
+      }
 
       // Yellow turn progress bar
       const pct = Math.max(5, Math.min(100, nav.turnProgress || 20))
       w.turnBarFill.setProperty(prop.W, Math.max(s(10), Math.round((this.state.turnBarMaxW * pct) / 100)))
 
-      // Left Trail Overlay: HR / Pace + Next Waypoint & Climb
+      // Left Trail/Cycling Overlay: HR / Speed (Bike) or Pace (Hike) + Next Waypoint & Climb
       if (isTrail) {
+        const altMetric = isBike ? ('🚴 ' + Math.round(nav.speedKmh || 0) + ' km/j') : ('⚡ ' + (nav.paceText || '--:--'))
         const hrLabel =
           !this.state.showPaceInsteadOfHr && this.state.heartRate > 0
             ? '♥ ' + this.state.heartRate
-            : '⚡ ' + (nav.paceText || '--:--')
+            : altMetric
         w.hrPaceText.setProperty(prop.TEXT, hrLabel)
         w.hrPaceText.setProperty(
           prop.COLOR,

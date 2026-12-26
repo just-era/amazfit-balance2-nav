@@ -236,6 +236,8 @@ object HuaweiWearBridge {
                 put("northUp", fullJson.optBoolean("northUp", false))
                 put("trailMode", fullJson.optBoolean("trailMode", false))
                 put("headingBack", fullJson.optBoolean("headingBack", false))
+                put("offRoute", fullJson.optBoolean("offRoute", false))
+                put("offRouteDist", fullJson.optInt("offRouteDist", 0))
                 put("autoScreenOff", fullJson.optBoolean("autoScreenOff", true))
                 put("wakeAlert", fullJson.optBoolean("wakeAlert", false))
                 put("nextWpName", fullJson.optString("nextWpName", "").take(18))

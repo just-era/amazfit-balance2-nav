@@ -363,9 +363,21 @@ export default {
       this.drawManeuverArrow(maneuver, isTrail)
     }
 
+    const isOffRoute = Boolean(nav.offRoute)
+    const isBike = nav.vehicle === 'Sepeda'
     const isHbBanner = isHeadingBack && nav.nextStreet === 'Heading back'
-    this.distTurn = isHbBanner ? 'Heading back' : formatDistance(nav.distanceToTurn)
-    this.streetName = isHbBanner ? 'Kembali ke Start' : (nav.nextStreet || nav.streetName || 'Ikuti rute')
+    if (isOffRoute) {
+      this.distTurn = 'Keluar Jalur'
+      this.streetName = 'Kembali ' + (nav.offRouteDist || 0) + ' m ke rute'
+      this.dividerColor = '#FF3B30'
+      if (now - this.lastOverspeedVibMs > 15000) {
+        this.lastOverspeedVibMs = now
+        this.vibrateDouble()
+      }
+    } else {
+      this.distTurn = isHbBanner ? 'Heading back' : formatDistance(nav.distanceToTurn)
+      this.streetName = isHbBanner ? 'Kembali ke Start' : (nav.nextStreet || nav.streetName || 'Ikuti rute')
+    }
     const pct = Math.max(5, Math.min(100, nav.turnProgress || 20))
     this.turnBarW = Math.max(10, Math.round((this.barMaxWNum * pct) / 100)) + 'px'
 
@@ -375,10 +387,10 @@ export default {
     this.speedText = Math.round(nav.speedKmh || 0) + ' km/j'
     this.statusText = (nav.vehicle || 'Nav') + (nav.arrivalTime ? ' • Tiba ' + nav.arrivalTime : ' • Aktif')
 
-    // Trail HUD
+    // Trail / Cycling HUD
     this.showTrailHud = isTrail
     if (isTrail) {
-      this.paceLabel = '⚡ ' + (nav.paceText || '--:--')
+      this.paceLabel = isBike ? ('🚴 ' + Math.round(nav.speedKmh || 0) + ' km/j') : ('⚡ ' + (nav.paceText || '--:--'))
       const wpName = nav.nextWpName || ''
       this.hasWaypoint = wpName.length > 0
       this.wpName = wpName
