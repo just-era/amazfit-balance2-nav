@@ -91,6 +91,8 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
     private lateinit var btnQuickWork: TextView
     private lateinit var btnQuickFavs: TextView
     private lateinit var btnImportGpx: TextView
+    private lateinit var btnQuickPoi: TextView
+    private lateinit var btnRecordTrip: TextView
     private lateinit var navTopBanner: View
     private lateinit var tvNavArrow: TextView
     private lateinit var tvNavDistance: TextView
@@ -108,10 +110,14 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
     private lateinit var btnDownloadRouteOffline: Button
     private lateinit var tvPreviewSummary: TextView
     private lateinit var tvPreviewNote: TextView
+    private lateinit var tvPreviewWeather: TextView
+    private lateinit var btnAddStop: TextView
+    private lateinit var btnExportGpx: TextView
     private lateinit var cbAvoidTolls: CheckBox
     private lateinit var altRoutesContainer: LinearLayout
     private lateinit var chipCar: TextView
     private lateinit var chipMotor: TextView
+    private lateinit var chipBike: TextView
     private lateinit var chipWalk: TextView
     private lateinit var chipHike: TextView
     private lateinit var chipBus: TextView
@@ -172,12 +178,42 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
     @Volatile private var lastTurnStepIdx: Int = -1
     @Volatile private var currentStepInitialDist: Double = 200.0
     @Volatile private var lastWakeAlertMs: Long = 0L
+    @Volatile private var lastOffRouteSpeakMs: Long = 0L
+    private val viaPoints = mutableListOf<GeoPoint>()
+    private val viaLabels = mutableListOf<String>()
+    @Volatile private var pendingGpxExportXml: String? = null
 
     private val gpxPickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            importGpxUri(uri)
+            promptGpxImportMode(uri)
+        }
+    }
+
+    private val gpxExportLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/gpx+xml")
+    ) { uri: Uri? ->
+        val xml = pendingGpxExportXml
+        pendingGpxExportXml = null
+        if (uri != null && !xml.isNullOrBlank()) {
+            thread {
+                val ok = try {
+                    contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(xml.toByteArray(Charsets.UTF_8))
+                    }
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        if (ok) "File .gpx berhasil disimpan!" else "Gagal menyimpan file .gpx",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
     }
 
@@ -289,6 +325,8 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         btnQuickWork = findViewById(R.id.btnQuickWork)
         btnQuickFavs = findViewById(R.id.btnQuickFavs)
         btnImportGpx = findViewById(R.id.btnImportGpx)
+        btnQuickPoi = findViewById(R.id.btnQuickPoi)
+        btnRecordTrip = findViewById(R.id.btnRecordTrip)
         navTopBanner = findViewById(R.id.navTopBanner)
         tvNavArrow = findViewById(R.id.tvNavArrow)
         tvNavDistance = findViewById(R.id.tvNavDistance)
@@ -306,10 +344,14 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         btnDownloadRouteOffline = findViewById(R.id.btnDownloadRouteOffline)
         tvPreviewSummary = findViewById(R.id.tvPreviewSummary)
         tvPreviewNote = findViewById(R.id.tvPreviewNote)
+        tvPreviewWeather = findViewById(R.id.tvPreviewWeather)
+        btnAddStop = findViewById(R.id.btnAddStop)
+        btnExportGpx = findViewById(R.id.btnExportGpx)
         cbAvoidTolls = findViewById(R.id.cbAvoidTolls)
         altRoutesContainer = findViewById(R.id.altRoutesContainer)
         chipCar = findViewById(R.id.chipCar)
         chipMotor = findViewById(R.id.chipMotor)
+        chipBike = findViewById(R.id.chipBike)
         chipWalk = findViewById(R.id.chipWalk)
         chipHike = findViewById(R.id.chipHike)
         chipBus = findViewById(R.id.chipBus)
@@ -461,6 +503,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         val chips = mapOf(
             VehicleMode.CAR to chipCar,
             VehicleMode.MOTORCYCLE to chipMotor,
+            VehicleMode.BIKE to chipBike,
             VehicleMode.WALK to chipWalk,
             VehicleMode.HIKE to chipHike,
             VehicleMode.BUS to chipBus
@@ -490,6 +533,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         val pairs = listOf(
             VehicleMode.CAR to chipCar,
             VehicleMode.MOTORCYCLE to chipMotor,
+            VehicleMode.BIKE to chipBike,
             VehicleMode.WALK to chipWalk,
             VehicleMode.HIKE to chipHike,
             VehicleMode.BUS to chipBus
@@ -545,15 +589,63 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
                 Toast.makeText(this, "Tidak dapat membuka pemilih file GPX", Toast.LENGTH_SHORT).show()
             }
         }
+
+        btnQuickPoi.setOnClickListener {
+            showPoiCategoryDialog(addAsViaStop = false)
+        }
+
+        btnRecordTrip.setOnClickListener {
+            toggleTripRecording()
+        }
+
+        btnAddStop.setOnClickListener {
+            showMultiStopDialog()
+        }
+
+        btnExportGpx.setOnClickListener {
+            val route = previewRoutes.getOrNull(selectedRouteIdx)
+            if (route == null || route.geometry.size < 2) {
+                Toast.makeText(this, "Tunggu rute selesai dihitung", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val title = previewLabel.ifBlank { "Rute Touring" }
+            pendingGpxExportXml = GpxAndElevationManager.exportRouteToGpx(route, title)
+            val safeFile = title.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(32).ifBlank { "route" } + ".gpx"
+            try {
+                gpxExportLauncher.launch(safeFile)
+            } catch (_: Exception) {
+                Toast.makeText(this, "Tidak dapat membuka dialog simpan GPX", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
-    private fun importGpxUri(uri: Uri) {
+    private fun promptGpxImportMode(uri: Uri) {
+        val modes = arrayOf(
+            "⛰️ Hiking / Trail (3.5 km/j + Elevasi)",
+            "🏍️ Touring Motor (Bebas Tol + Speed Sign)",
+            "🚴 Bersepeda / Gowes (20 km/j + ClimbPro)"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Pilih Mode untuk File GPX")
+            .setItems(modes) { _, which ->
+                val targetMode = when (which) {
+                    1 -> VehicleMode.MOTORCYCLE
+                    2 -> VehicleMode.BIKE
+                    else -> VehicleMode.HIKE
+                }
+                importGpxUri(uri, targetMode)
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun importGpxUri(uri: Uri, targetMode: VehicleMode) {
         val displayName = resolveDisplayName(uri) ?: "Jalur GPX"
-        Toast.makeText(this, "Membaca jalur GPX: $displayName...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Membaca GPX (${targetMode.shortLabel}): $displayName...", Toast.LENGTH_SHORT).show()
         thread {
             val parsed = try {
                 contentResolver.openInputStream(uri)?.use { input ->
-                    GpxAndElevationManager.parseGpx(input, displayName)
+                    GpxAndElevationManager.parseGpx(input, displayName, targetMode)
                 }
             } catch (_: Exception) {
                 null
@@ -567,11 +659,19 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
                     Toast.makeText(this, "File GPX tidak valid atau kosong", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
-                selectedMode = VehicleMode.HIKE
+                viaPoints.clear()
+                viaLabels.clear()
+                updateAddStopButtonUI()
+                selectedMode = targetMode
                 updateVehicleChipUI()
                 previewDest = enriched.geometry.last()
                 previewLabel = enriched.summaryLabel.removePrefix("GPX: ").ifBlank { displayName }
-                tvPreviewTitle.text = "⛰️ $previewLabel"
+                val prefix = when (targetMode) {
+                    VehicleMode.MOTORCYCLE -> "🏍️ "
+                    VehicleMode.BIKE -> "🚴 "
+                    else -> "⛰️ "
+                }
+                tvPreviewTitle.text = "$prefix$previewLabel"
                 updateSaveStarUI()
                 previewRoutes = listOf(enriched)
                 selectedRouteIdx = 0
@@ -579,8 +679,156 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
                 routePreviewSheet.visibility = View.VISIBLE
                 renderPreviewRoutesOnMap()
                 updatePreviewSummaryUI()
+                fetchAndShowDestinationWeather(enriched.geometry.last())
                 val wpInfo = if (enriched.waypoints.isNotEmpty()) " • ${enriched.waypoints.size} waypoint" else ""
                 Toast.makeText(this, "GPX dimuat$wpInfo! Tekan ▶ Mulai", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun showPoiCategoryDialog(addAsViaStop: Boolean) {
+        val categories = PoiCategory.values()
+        val labels = categories.map { "${it.icon} ${it.label}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(if (addAsViaStop) "➕ Tambah Titik Singgah dari POI" else "⛽ Cari POI Terdekat (3.5 km)")
+            .setItems(labels) { _, which ->
+                val cat = categories[which]
+                val searchCenter = if (addAsViaStop && previewDest != null) {
+                    GeoPoint(
+                        (currentLocation.latitude + previewDest!!.latitude) / 2.0,
+                        (currentLocation.longitude + previewDest!!.longitude) / 2.0
+                    )
+                } else {
+                    currentLocation
+                }
+                Toast.makeText(this, "Mencari ${cat.label} terdekat...", Toast.LENGTH_SHORT).show()
+                thread {
+                    val pois = TouringServicesManager.searchNearbyPois(searchCenter, cat)
+                    runOnUiThread {
+                        if (pois.isEmpty()) {
+                            Toast.makeText(this, "${cat.label} tidak ditemukan di radius 3.5 km", Toast.LENGTH_SHORT).show()
+                            return@runOnUiThread
+                        }
+                        val poiLabels = pois.map { "${it.category.icon} ${it.name} (${formatDistance(it.distanceMeters)})" }.toTypedArray()
+                        AlertDialog.Builder(this)
+                            .setTitle("${cat.icon} ${cat.label} Terdekat")
+                            .setItems(poiLabels) { _, idx ->
+                                val picked = pois[idx]
+                                if (addAsViaStop && previewDest != null) {
+                                    viaPoints.add(picked.location)
+                                    viaLabels.add(picked.name)
+                                    updateAddStopButtonUI()
+                                    recalculatePreviewRoute()
+                                    Toast.makeText(this, "Ditambahkan singgah: ${picked.name}", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    openRoutePreview(picked.location, picked.name)
+                                }
+                            }
+                            .setNegativeButton("Tutup", null)
+                            .show()
+                    }
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun showMultiStopDialog() {
+        val opts = mutableListOf(
+            "⛽ Tambah dari POI (SPBU / Masjid / Rest Area)",
+            "📍 Tambah dari Favorit / Rumah / Kantor"
+        )
+        if (viaPoints.isNotEmpty()) {
+            opts.add("🗑️ Hapus Semua Titik Singgah (${viaPoints.size})")
+        }
+        val title = if (viaLabels.isEmpty()) "➕ Multi-Stop Touring Planner" else "Singgah: ${viaLabels.joinToString(" → ")}"
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setItems(opts.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> showPoiCategoryDialog(addAsViaStop = true)
+                    1 -> {
+                        val saved = mutableListOf<SavedPlace>()
+                        SavedPlacesManager.getHome(this)?.let { saved.add(it) }
+                        SavedPlacesManager.getWork(this)?.let { saved.add(it) }
+                        saved.addAll(SavedPlacesManager.getFavorites(this))
+                        if (saved.isEmpty()) {
+                            Toast.makeText(this, "Belum ada lokasi tersimpan", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val names = saved.map { it.name }.toTypedArray()
+                            AlertDialog.Builder(this)
+                                .setTitle("Pilih Lokasi Singgah")
+                                .setItems(names) { _, idx ->
+                                    val sp = saved[idx]
+                                    viaPoints.add(sp.toGeoPoint())
+                                    viaLabels.add(sp.name)
+                                    updateAddStopButtonUI()
+                                    recalculatePreviewRoute()
+                                }
+                                .setNegativeButton("Batal", null)
+                                .show()
+                        }
+                    }
+                    2 -> {
+                        viaPoints.clear()
+                        viaLabels.clear()
+                        updateAddStopButtonUI()
+                        recalculatePreviewRoute()
+                    }
+                }
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun updateAddStopButtonUI() {
+        if (::btnAddStop.isInitialized) {
+            btnAddStop.text = "➕ Singgah (${viaPoints.size})"
+        }
+    }
+
+    private fun toggleTripRecording() {
+        if (!TripRecorder.isRecording) {
+            TripRecorder.start()
+            btnRecordTrip.text = "⏹️ Stop"
+            btnRecordTrip.setTextColor(Color.parseColor("#00FF88"))
+            Toast.makeText(this, "⏺️ Merekam jejak perjalanan (GPX Recorder aktif)!", Toast.LENGTH_SHORT).show()
+        } else {
+            val summary = TripRecorder.stop()
+            btnRecordTrip.text = "⏺️ Rekam"
+            btnRecordTrip.setTextColor(Color.parseColor("#FF5252"))
+            val msg = "Jarak: ${formatDistance(summary.distanceMeters)}\n" +
+                "Durasi: ${formatDuration(summary.durationSeconds.toDouble())}\n" +
+                "Kecepatan Maks: ${summary.maxSpeedKmh} km/j\n" +
+                "Total Tanjakan: ↑ ${summary.climbMeters} m\n" +
+                "Titik GPS terekam: ${summary.pointCount}"
+            val builder = AlertDialog.Builder(this)
+                .setTitle("📊 Ringkasan Rekaman Perjalanan")
+                .setMessage(msg)
+                .setNegativeButton("Tutup", null)
+            if (summary.pointCount >= 2) {
+                builder.setPositiveButton("💾 Simpan .gpx (Strava)") { _, _ ->
+                    val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                    pendingGpxExportXml = TripRecorder.exportRecordedGpx("Amazfit Nav $ts")
+                    try {
+                        gpxExportLauncher.launch("rekaman_$ts.gpx")
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Tidak dapat membuka dialog simpan GPX", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            builder.show()
+        }
+    }
+
+    private fun fetchAndShowDestinationWeather(dest: GeoPoint) {
+        tvPreviewWeather.visibility = View.GONE
+        thread {
+            val summary = TouringServicesManager.fetchWeatherSummary(dest.latitude, dest.longitude)
+            runOnUiThread {
+                if (previewDest != dest || summary.isNullOrBlank()) return@runOnUiThread
+                tvPreviewWeather.text = summary
+                tvPreviewWeather.visibility = View.VISIBLE
             }
         }
     }
@@ -1190,6 +1438,9 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
     }
 
     private fun openRoutePreview(dest: GeoPoint, label: String) {
+        viaPoints.clear()
+        viaLabels.clear()
+        updateAddStopButtonUI()
         previewDest = dest
         previewLabel = label
         tvPreviewTitle.text = label
@@ -1200,18 +1451,35 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         idleBottomBar.visibility = View.GONE
         routePreviewSheet.visibility = View.VISIBLE
         recalculatePreviewRoute()
+        fetchAndShowDestinationWeather(dest)
     }
 
     private fun recalculatePreviewRoute() {
         val dest = previewDest ?: return
         val mode = selectedMode
         val noTolls = avoidTolls || mode == VehicleMode.MOTORCYCLE
+        val stopsCopy = viaPoints.toList()
+        val stopNamesCopy = viaLabels.toList()
         tvPreviewSummary.text = "Menghitung rute ${mode.label}..."
         thread {
-            val rawRoutes = OsmRouter.fetchRoutes(currentLocation, dest, mode, noTolls)
-            // Enrich primary route with real terrain elevation profile (free Open-Meteo API)
+            val rawRoutes = OsmRouter.fetchRoutes(currentLocation, dest, mode, noTolls, stopsCopy)
+            // Enrich primary route with real terrain elevation profile + multi-stop waypoints
             val routes = if (rawRoutes.isNotEmpty()) {
-                val enrichedFirst = GpxAndElevationManager.enrichRouteWithElevation(rawRoutes.first())
+                val baseEnriched = GpxAndElevationManager.enrichRouteWithElevation(rawRoutes.first())
+                val enrichedFirst = if (stopsCopy.isNotEmpty()) {
+                    val stopWps = stopsCopy.mapIndexed { idx, pt ->
+                        val (si, _) = OsmRouter.findClosestPoint(pt, baseEnriched.geometry)
+                        RouteWaypoint(
+                            name = stopNamesCopy.getOrElse(idx) { "Singgah ${idx + 1}" },
+                            location = pt,
+                            elevationM = baseEnriched.elevations.getOrElse(si) { Double.NaN },
+                            shapeIndex = si
+                        )
+                    }.sortedBy { it.shapeIndex }
+                    baseEnriched.copy(waypoints = (stopWps + baseEnriched.waypoints).sortedBy { it.shapeIndex })
+                } else {
+                    baseEnriched
+                }
                 listOf(enrichedFirst) + rawRoutes.drop(1)
             } else {
                 emptyList()
@@ -1296,6 +1564,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         val modeHint = when (route.mode) {
             VehicleMode.MOTORCYCLE -> "Rute Motor (Bebas Tol)"
             VehicleMode.CAR -> if (avoidTolls) "Rute Mobil (Hindari Tol)" else "Rute Mobil (Via Jalan Utama/Tol)"
+            VehicleMode.BIKE -> "Mode Bersepeda / Gowes (Jalur Tenang + ClimbPro)"
             VehicleMode.WALK -> "Rute Jalan Kaki (Trotoar & Jalur Pejalan)"
             VehicleMode.HIKE -> "Mode Hiking & Trail (Elevasi + Waypoint + Heading Back)"
             VehicleMode.BUS -> "Koridor Bus / Jalan Arteri Utama"
@@ -1331,6 +1600,10 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
     }
 
     private fun closePreview() {
+        viaPoints.clear()
+        viaLabels.clear()
+        updateAddStopButtonUI()
+        tvPreviewWeather.visibility = View.GONE
         previewDest = null
         previewRoutes = emptyList()
         clearRouteOverlays()
@@ -1434,11 +1707,16 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         isHeadingBackMode = false
         maxRouteProgressMeters = 0.0
         reverseMotionStreak = 0
+        viaPoints.clear()
+        viaLabels.clear()
+        updateAddStopButtonUI()
+        tvPreviewWeather.visibility = View.GONE
         previewDest = null
         previewRoutes = emptyList()
         clearRouteOverlays()
         destMarker?.let { mapView.overlays.remove(it) }
         destMarker = null
+        mapView.mapOrientation = 0f
         mapView.invalidate()
 
         navTopBanner.visibility = View.GONE
@@ -1467,6 +1745,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
     }
 
     override fun onLocationChanged(location: Location) {
+        TripRecorder.onLocation(location)
         val firstFix = !hasLocationFix
         hasLocationFix = true
         currentLocation = GeoPoint(location.latitude, location.longitude)
@@ -1495,7 +1774,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         val setting = SavedPlacesManager.getSpeedLimitSetting(this)
         if (setting == 0) return 0
         if (setting > 0) return setting
-        if (route.mode == VehicleMode.WALK || route.mode == VehicleMode.HIKE) return 0
+        if (route.mode == VehicleMode.WALK || route.mode == VehicleMode.HIKE || route.mode == VehicleMode.BIKE) return 0
 
         if (currentStep.durationSeconds >= 3.0 && currentStep.distanceMeters >= 30.0) {
             val estKmh = (currentStep.distanceMeters / currentStep.durationSeconds) * 3.6
@@ -1505,7 +1784,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         return when (route.mode) {
             VehicleMode.MOTORCYCLE, VehicleMode.BUS -> 60
             VehicleMode.CAR -> 80
-            VehicleMode.WALK, VehicleMode.HIKE -> 0
+            VehicleMode.WALK, VehicleMode.HIKE, VehicleMode.BIKE -> 0
         }
     }
 
@@ -1541,8 +1820,10 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
                 put("zoom", watchZoom)
                 put("heading", if (hasCompassHeading && currentSpeedMs < 1.5f) compassHeadingDeg else currentHeading)
                 put("northUp", northUpLocked)
-                put("trailMode", selectedMode == VehicleMode.HIKE)
+                put("trailMode", selectedMode == VehicleMode.HIKE || selectedMode == VehicleMode.BIKE)
                 put("headingBack", false)
+                put("offRoute", false)
+                put("offRouteDist", 0)
                 put("autoScreenOff", autoScreenOff)
                 put("wakeAlert", false)
                 put("nextWpName", "")
@@ -1669,21 +1950,34 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
 
         val elevInfo = GpxAndElevationManager.computeElevationAhead(route, closestIdx)
         val nextWp = GpxAndElevationManager.computeNextWaypoint(route, closestIdx)
-        val isTrailMode = route.mode == VehicleMode.HIKE || route.mode == VehicleMode.WALK || isHeadingBackMode
+        val isTrailMode = route.mode == VehicleMode.HIKE || route.mode == VehicleMode.WALK ||
+            route.mode == VehicleMode.BIKE || isHeadingBackMode
+
+        // Off-Route Alert for offline GPX trails (when > 55m away from polyline)
+        val isOffRoute = isGpxTrail && distToRoute > 55.0
+        val offRouteDistM = if (isOffRoute) distToRoute.roundToInt() else 0
+        if (isOffRoute && (now - lastOffRouteSpeakMs) > 25000L) {
+            lastOffRouteSpeakMs = now
+            speak("Perhatian, Anda keluar jalur sejauh $offRouteDistM meter")
+            sendGtr1Notification("⚠️ Keluar Jalur!", "Anda menyimpang $offRouteDistM m dari jalur GPX")
+        }
 
         // Smart Wake-on-Turn alert for Auto Screen-Off battery saver mode:
-        // True when approaching a turn (<=120m), arriving, approaching a waypoint (<=80m), overspeed, or just triggered Heading Back
         val isTurnManeuver = nextStep.maneuver != "straight" && nextStep.maneuver != "idle"
         val wakeForTurn = (distToTurn <= 120.0 && isTurnManeuver) || distToTurn <= 40.0
         val wakeForWaypoint = nextWp != null && nextWp.distanceM <= 80
         val wakeForHeadingBack = isHeadingBackMode && (now - lastWakeAlertMs < 12000L)
-        val wakeAlert = wakeForTurn || wakeForWaypoint || overspeed || wakeForHeadingBack
+        val wakeAlert = wakeForTurn || wakeForWaypoint || overspeed || wakeForHeadingBack || isOffRoute
 
-        val maneuver = if (isHeadingBackMode && (now - lastWakeAlertMs < 12000L)) "uturn" else nextStep.maneuver
-        val displayStreet = if (isHeadingBackMode && (now - lastWakeAlertMs < 12000L)) {
-            "Heading back"
-        } else {
-            nextStep.streetName.ifBlank { nextStep.instruction }
+        val maneuver = when {
+            isOffRoute -> "uturn"
+            isHeadingBackMode && (now - lastWakeAlertMs < 12000L) -> "uturn"
+            else -> nextStep.maneuver
+        }
+        val displayStreet = when {
+            isOffRoute -> "Keluar Jalur (${offRouteDistM}m)"
+            isHeadingBackMode && (now - lastWakeAlertMs < 12000L) -> "Heading back"
+            else -> nextStep.streetName.ifBlank { nextStep.instruction }
         }
         val arrivalStr = formatArrivalClock(remainingTime)
         val miniMapPoints = OsmRouter.projectNearbyRoutePoints(
@@ -1712,6 +2006,8 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
             put("northUp", northUpLocked)
             put("trailMode", isTrailMode)
             put("headingBack", isHeadingBackMode)
+            put("offRoute", isOffRoute)
+            put("offRouteDist", offRouteDistM)
             put("autoScreenOff", autoScreenOff)
             put("wakeAlert", wakeAlert)
             put("nextWpName", nextWp?.name ?: "")
@@ -1735,11 +2031,15 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
 
         runOnUiThread {
             tvNavArrow.text = maneuverGlyph(maneuver)
-            tvNavDistance.text = if (isHeadingBackMode && (now - lastWakeAlertMs < 12000L)) "Heading back" else formatDistance(distToTurn)
-            tvNavInstruction.text = if (nextWp != null && isTrailMode) {
-                "${nextStep.instruction} • ${nextWp.name} (${formatDistance(nextWp.distanceM.toDouble())}, ↑${nextWp.climbM}m)"
-            } else {
-                nextStep.instruction
+            tvNavDistance.text = when {
+                isOffRoute -> "⚠️ Keluar Jalur"
+                isHeadingBackMode && (now - lastWakeAlertMs < 12000L) -> "Heading back"
+                else -> formatDistance(distToTurn)
+            }
+            tvNavInstruction.text = when {
+                isOffRoute -> "Kembali ${offRouteDistM} m ke jalur GPX"
+                nextWp != null && isTrailMode -> "${nextStep.instruction} • ${nextWp.name} (${formatDistance(nextWp.distanceM.toDouble())}, ↑${nextWp.climbM}m)"
+                else -> nextStep.instruction
             }
 
             if (speedLimitKmh > 0) {

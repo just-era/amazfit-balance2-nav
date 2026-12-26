@@ -85,69 +85,103 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- 1b. QUICK FAVORITE SHORTCUTS (Rumah / Kantor / Favorit) -->
-        <LinearLayout
+        <!-- 1b. QUICK SHORTCUTS (Rumah / Kantor / Favorit / GPX / POI / Rekam) -->
+        <HorizontalScrollView
             android:id="@+id/quickPlacesBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:scrollbars="none">
 
-            <TextView
-                android:id="@+id/btnQuickHome"
+            <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:paddingHorizontal="12dp"
-                android:gravity="center"
-                android:text="🏠 Rumah"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:background="@drawable/bg_floating_card"
-                android:elevation="4dp" />
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/btnQuickWork"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginStart="8dp"
-                android:paddingHorizontal="12dp"
-                android:gravity="center"
-                android:text="🏢 Kantor"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:background="@drawable/bg_floating_card"
-                android:elevation="4dp" />
+                <TextView
+                    android:id="@+id/btnQuickHome"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:paddingHorizontal="11dp"
+                    android:gravity="center"
+                    android:text="🏠 Rumah"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_floating_card"
+                    android:elevation="4dp" />
 
-            <TextView
-                android:id="@+id/btnQuickFavs"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginStart="6dp"
-                android:paddingHorizontal="10dp"
-                android:gravity="center"
-                android:text="⭐ Favorit"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:background="@drawable/bg_floating_card"
-                android:elevation="4dp" />
+                <TextView
+                    android:id="@+id/btnQuickWork"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:paddingHorizontal="11dp"
+                    android:gravity="center"
+                    android:text="🏢 Kantor"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_floating_card"
+                    android:elevation="4dp" />
 
-            <TextView
-                android:id="@+id/btnImportGpx"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginStart="6dp"
-                android:paddingHorizontal="10dp"
-                android:gravity="center"
-                android:text="⛰️ GPX"
-                android:textColor="#00FF88"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:background="@drawable/bg_floating_card"
-                android:elevation="4dp" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/btnQuickFavs"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:paddingHorizontal="10dp"
+                    android:gravity="center"
+                    android:text="⭐ Favorit"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_floating_card"
+                    android:elevation="4dp" />
+
+                <TextView
+                    android:id="@+id/btnImportGpx"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:paddingHorizontal="10dp"
+                    android:gravity="center"
+                    android:text="⛰️ GPX"
+                    android:textColor="#00FF88"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_floating_card"
+                    android:elevation="4dp" />
+
+                <TextView
+                    android:id="@+id/btnQuickPoi"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:paddingHorizontal="10dp"
+                    android:gravity="center"
+                    android:text="⛽ POI"
+                    android:textColor="#FFC107"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_floating_card"
+                    android:elevation="4dp" />
+
+                <TextView
+                    android:id="@+id/btnRecordTrip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:paddingHorizontal="10dp"
+                    android:gravity="center"
+                    android:text="⏺️ Rekam"
+                    android:textColor="#FF5252"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_floating_card"
+                    android:elevation="4dp" />
+            </LinearLayout>
+        </HorizontalScrollView>
 
         <!-- 2. ACTIVE NAVIGATION TURN BANNER -->
         <LinearLayout
@@ -372,89 +406,108 @@
                     android:textSize="16sp" />
             </LinearLayout>
 
-            <!-- 4 Vehicle Mode Selector Chips -->
-            <LinearLayout
+            <!-- 6 Vehicle Mode Selector Chips (Scrollable) -->
+            <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:orientation="horizontal">
+                android:scrollbars="none">
 
-                <TextView
-                    android:id="@+id/chipCar"
-                    android:layout_width="0dp"
-                    android:layout_height="38dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="🚗 Mobil"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/bg_chip_active" />
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/chipMotor"
-                    android:layout_width="0dp"
-                    android:layout_height="38dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:gravity="center"
-                    android:text="🏍️ Motor"
-                    android:textColor="#D9E2EC"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/bg_chip_idle" />
+                    <TextView
+                        android:id="@+id/chipCar"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:paddingHorizontal="12dp"
+                        android:gravity="center"
+                        android:text="🚗 Mobil"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/bg_chip_active" />
 
-                <TextView
-                    android:id="@+id/chipWalk"
-                    android:layout_width="0dp"
-                    android:layout_height="38dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:gravity="center"
-                    android:text="🚶 Jalan"
-                    android:textColor="#D9E2EC"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/bg_chip_idle" />
+                    <TextView
+                        android:id="@+id/chipMotor"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="6dp"
+                        android:paddingHorizontal="12dp"
+                        android:gravity="center"
+                        android:text="🏍️ Motor"
+                        android:textColor="#D9E2EC"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/bg_chip_idle" />
 
-                <TextView
-                    android:id="@+id/chipHike"
-                    android:layout_width="0dp"
-                    android:layout_height="38dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:gravity="center"
-                    android:text="⛰️ Hike"
-                    android:textColor="#D9E2EC"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/bg_chip_idle" />
+                    <TextView
+                        android:id="@+id/chipBike"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="6dp"
+                        android:paddingHorizontal="12dp"
+                        android:gravity="center"
+                        android:text="🚴 Sepeda"
+                        android:textColor="#D9E2EC"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/bg_chip_idle" />
 
-                <TextView
-                    android:id="@+id/chipBus"
-                    android:layout_width="0dp"
-                    android:layout_height="38dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:gravity="center"
-                    android:text="🚌 Bus"
-                    android:textColor="#D9E2EC"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/bg_chip_idle" />
-            </LinearLayout>
+                    <TextView
+                        android:id="@+id/chipWalk"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="6dp"
+                        android:paddingHorizontal="12dp"
+                        android:gravity="center"
+                        android:text="🚶 Jalan"
+                        android:textColor="#D9E2EC"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/bg_chip_idle" />
+
+                    <TextView
+                        android:id="@+id/chipHike"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="6dp"
+                        android:paddingHorizontal="12dp"
+                        android:gravity="center"
+                        android:text="⛰️ Hike"
+                        android:textColor="#D9E2EC"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/bg_chip_idle" />
+
+                    <TextView
+                        android:id="@+id/chipBus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="6dp"
+                        android:paddingHorizontal="12dp"
+                        android:gravity="center"
+                        android:text="🚌 Bus"
+                        android:textColor="#D9E2EC"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/bg_chip_idle" />
+                </LinearLayout>
+            </HorizontalScrollView>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
                 <CheckBox
                     android:id="@+id/cbAvoidTolls"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
+                    android:layout_height="30dp"
                     android:text="Hindari Tol"
                     android:textColor="#BCCCDC"
                     android:textSize="12sp" />
@@ -475,7 +528,7 @@
                 android:layout_marginTop="6dp"
                 android:text="Menghitung rute..."
                 android:textColor="#00E5FF"
-                android:textSize="18sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -485,13 +538,55 @@
                 android:layout_marginTop="2dp"
                 android:textColor="#9FB3C8"
                 android:textSize="12sp"
-                android:text="Siap dikirim ke Amazfit Balance 2" />
+                android:text="Siap dikirim ke Amazfit &amp; Huawei Watch" />
+
+            <TextView
+                android:id="@+id/tvPreviewWeather"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#FFD60A"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <!-- Touring Planner Tools: + Singgah (Multi-Stop) & Simpan GPX -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btnAddStop"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="➕ Singgah (0)"
+                    android:textColor="#00E5FF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_chip_idle" />
+
+                <TextView
+                    android:id="@+id/btnExportGpx"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:gravity="center"
+                    android:text="💾 Ekspor GPX"
+                    android:textColor="#00FF88"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_chip_idle" />
+            </LinearLayout>
 
             <!-- Action Buttons: Mulai, Offline Rute, Langkah -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
                 android:orientation="horizontal">
 
                 <Button
