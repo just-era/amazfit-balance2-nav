@@ -64,13 +64,22 @@
 
                 <TextView
                     android:id="@+id/btnClearSearch"
-                    android:layout_width="34dp"
+                    android:layout_width="32dp"
                     android:layout_height="34dp"
                     android:gravity="center"
                     android:text="✕"
                     android:textColor="#9FB3C8"
                     android:textSize="16sp"
                     android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/btnVoiceSearch"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="2dp"
+                    android:gravity="center"
+                    android:text="🎙️"
+                    android:textSize="17sp" />
 
                 <TextView
                     android:id="@+id/btnSearchAction"
@@ -346,6 +355,17 @@
             android:layout_marginTop="10dp"
             android:gravity="center"
             android:text="⚙️"
+            android:textSize="18sp"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="6dp" />
+
+        <TextView
+            android:id="@+id/btnShareSos"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="🆘"
             android:textSize="18sp"
             android:background="@drawable/bg_floating_card"
             android:elevation="6dp" />

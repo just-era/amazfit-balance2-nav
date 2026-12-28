@@ -23,6 +23,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.text.Editable
 import android.text.TextWatcher
@@ -187,9 +188,26 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
     @Volatile private var currentStepInitialDist: Double = 200.0
     @Volatile private var lastWakeAlertMs: Long = 0L
     @Volatile private var lastOffRouteSpeakMs: Long = 0L
+    @Volatile private var lastHazardSpeakMs: Long = 0L
+    @Volatile private var lastHazardType: HazardType? = null
+    @Volatile private var currentAltitudeM: Double = Double.NaN
     private val viaPoints = mutableListOf<GeoPoint>()
     private val viaLabels = mutableListOf<String>()
     @Volatile private var pendingGpxExportXml: String? = null
+
+    private val voiceSearchLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            val spoken = matches?.firstOrNull()?.trim()
+            if (!spoken.isNullOrEmpty()) {
+                etSearch.setText(spoken)
+                etSearch.setSelection(spoken.length)
+                executeDirectSearch()
+            }
+        }
+    }
 
     private val gpxPickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -318,6 +336,13 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
 
         requestPermissionsAndStart()
         uiHandler.post(statusTicker)
+        handleIncomingMapsIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingMapsIntent(intent)
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -507,6 +532,14 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
 
         findViewById<View>(R.id.btnSearchAction).setOnClickListener {
             executeDirectSearch()
+        }
+
+        findViewById<View>(R.id.btnVoiceSearch).setOnClickListener {
+            startVoiceDestinationSearch()
+        }
+
+        findViewById<View>(R.id.btnShareSos).setOnClickListener {
+            shareEmergencyLocationAndMdpl()
         }
     }
 
@@ -1486,11 +1519,86 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         }
     }
 
+    private fun handleIncomingMapsIntent(intent: Intent?) {
+        if (intent == null) return
+        val raw = when (intent.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_VIEW -> intent.dataString
+            else -> null
+        } ?: return
+
+        if (GoogleMapsLinkResolver.looksLikeMapsInput(raw)) {
+            resolveAndOpenMapsLink(raw)
+        }
+    }
+
+    private fun resolveAndOpenMapsLink(rawText: String) {
+        Toast.makeText(this, "Membuka link Google Maps...", Toast.LENGTH_SHORT).show()
+        thread {
+            val resolved = GoogleMapsLinkResolver.resolve(rawText)
+            runOnUiThread {
+                if (resolved == null) {
+                    Toast.makeText(this, "Link Maps tidak berisi koordinat yang valid", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                if (resolved.location != null) {
+                    etSearch.setText(resolved.label)
+                    lvSuggestions.visibility = View.GONE
+                    openRoutePreview(resolved.location, resolved.label)
+                } else if (!resolved.fallbackQuery.isNullOrBlank()) {
+                    etSearch.setText(resolved.fallbackQuery)
+                    executeDirectSearch()
+                }
+            }
+        }
+    }
+
+    private fun startVoiceDestinationSearch() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Sebutkan tujuan (misal: Basecamp Prau / SPBU)")
+        }
+        try {
+            voiceSearchLauncher.launch(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Pencarian suara tidak tersedia di perangkat ini", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun shareEmergencyLocationAndMdpl() {
+        if (!hasLocationFix) {
+            Toast.makeText(this, "Menunggu sinyal GPS HP terlebih dahulu...", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val lat = String.format("%.6f", currentLocation.latitude)
+        val lon = String.format("%.6f", currentLocation.longitude)
+        val mdplStr = if (!currentAltitudeM.isNaN()) "${currentAltitudeM.roundToInt()} MDPL" else "Tidak terbaca"
+        val destLine = if (isNavigating && activeDestLabel.isNotBlank()) "\n🧭 Rute aktif: $activeDestLabel" else ""
+        val msg = buildString {
+            append("📍 LOKASI SAYA (Amazfit Nav)\n")
+            append("Koordinat: $lat, $lon\n")
+            append("⛰️ Ketinggian: $mdplStr\n")
+            append("🏍️ Kecepatan: $currentSpeedKmh km/j")
+            append(destLine)
+            append("\n🗺️ Buka di Maps:\nhttps://maps.google.com/?q=$lat,$lon")
+        }
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, msg)
+        }
+        startActivity(Intent.createChooser(share, "Bagikan Lokasi & MDPL ke WhatsApp / Teman"))
+    }
+
     private fun executeDirectSearch() {
         hideKeyboard()
         val q = etSearch.text.toString().trim()
         if (q.isEmpty()) {
             Toast.makeText(this, "Ketik tujuan terlebih dahulu", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (GoogleMapsLinkResolver.looksLikeMapsInput(q)) {
+            resolveAndOpenMapsLink(q)
             return
         }
         if (suggestions.isNotEmpty()) {
@@ -1838,6 +1946,9 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         val firstFix = !hasLocationFix
         hasLocationFix = true
         currentLocation = GeoPoint(location.latitude, location.longitude)
+        if (location.hasAltitude()) {
+            currentAltitudeM = location.altitude
+        }
         val speedMs = if (location.hasSpeed()) location.speed else 0f
         currentSpeedMs = speedMs
         currentSpeedKmh = (speedMs * 3.6).toInt()
@@ -2051,12 +2162,27 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
             sendGtr1Notification("[!] KELUAR JALUR", "Anda menyimpang $offRouteDistM m dari jalur GPX")
         }
 
+        // v5.2.5 Sharp Curve, Hairpin & Extreme Descent/Climb Safety Analyzer
+        val hazardAhead = if (!isOffRoute && !isHeadingBackMode) {
+            RouteHazardAnalyzer.analyzeAhead(route, closestIdx)
+        } else null
+        if (hazardAhead != null) {
+            val cooldownOk = (now - lastHazardSpeakMs) > 25000L ||
+                (hazardAhead.type != lastHazardType && (now - lastHazardSpeakMs) > 10000L)
+            if (cooldownOk) {
+                lastHazardSpeakMs = now
+                lastHazardType = hazardAhead.type
+                speak(hazardAhead.speechText)
+                sendGtr1Notification(hazardAhead.shortTitle, hazardAhead.speechText)
+            }
+        }
+
         // Smart Wake-on-Turn alert for Auto Screen-Off battery saver mode:
         val isTurnManeuver = nextStep.maneuver != "straight" && nextStep.maneuver != "idle"
         val wakeForTurn = (distToTurn <= 120.0 && isTurnManeuver) || distToTurn <= 40.0
         val wakeForWaypoint = nextWp != null && nextWp.distanceM <= 80
         val wakeForHeadingBack = isHeadingBackMode && (now - lastWakeAlertMs < 12000L)
-        val wakeAlert = wakeForTurn || wakeForWaypoint || overspeed || wakeForHeadingBack || isOffRoute
+        val wakeAlert = wakeForTurn || wakeForWaypoint || overspeed || wakeForHeadingBack || isOffRoute || (hazardAhead != null)
 
         val maneuver = when {
             isOffRoute -> "uturn"
@@ -2066,6 +2192,7 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         val displayStreet = when {
             isOffRoute -> "Keluar Jalur (${offRouteDistM}m)"
             isHeadingBackMode && (now - lastWakeAlertMs < 12000L) -> "Heading back"
+            hazardAhead != null -> hazardAhead.shortTitle
             else -> nextStep.streetName.ifBlank { nextStep.instruction }
         }
         val arrivalStr = formatArrivalClock(remainingTime)
