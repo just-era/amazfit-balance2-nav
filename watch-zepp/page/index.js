@@ -33,6 +33,13 @@ function safeSet(w, p, v) {
   } catch (e) {}
 }
 
+function safeOn(w, ev, fn) {
+  if (!w || typeof w.addEventListener !== 'function') return
+  try {
+    w.addEventListener(ev, fn)
+  } catch (e) {}
+}
+
 function formatDistance(meters) {
   if (meters === null || meters === undefined || isNaN(meters)) return '--'
   if (meters >= 1000) {
@@ -423,287 +430,293 @@ Page(
       this.state.turnBarMaxW = barW
 
       // 4b. MID-LEFT FLOATING HUD: HR/Pace (Trail HUD) OR Speed Limit Sign (Road)
-      const leftX = IS_SQUARE ? s(10) : s(16)
-      const hrPillW = s(104)
-      const hrPillH = s(42)
-      const hrPillY = midY - Math.round(hrPillH / 2)
+      try {
+        const leftX = IS_SQUARE ? s(10) : s(16)
+        const hrPillW = s(104)
+        const hrPillH = s(42)
+        const hrPillY = midY - Math.round(hrPillH / 2)
 
-      this.state.widgets.hrPaceText = createWidget(widget.TEXT, {
-        x: leftX,
-        y: hrPillY,
-        w: hrPillW,
-        h: hrPillH,
-        color: 0xff5252,
-        text_size: s(21),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: ''
-      })
-      this.state.widgets.hrPaceText.addEventListener(event.CLICK_UP, () => {
-        this.state.showPaceInsteadOfHr = !this.state.showPaceInsteadOfHr
-        this.state.lastWakeActionMs = Date.now()
-      })
+        this.state.widgets.hrPaceText = createWidget(widget.TEXT, {
+          x: leftX,
+          y: hrPillY,
+          w: hrPillW,
+          h: hrPillH,
+          color: 0xff5252,
+          text_size: s(21),
+          align_h: align.CENTER_H,
+          align_v: align.CENTER_V,
+          text: ''
+        })
+        safeOn(this.state.widgets.hrPaceText, event.CLICK_UP, () => {
+          this.state.showPaceInsteadOfHr = !this.state.showPaceInsteadOfHr
+          this.state.lastWakeActionMs = Date.now()
+        })
 
-      // Compact Waypoint HUD (shown only when hiking/touring next waypoint exists)
-      const wpPillY = hrPillY + hrPillH + s(8)
-      const wpPillW = s(126)
-      const wpPillH = s(68)
+        // Compact Waypoint HUD (shown only when hiking/touring next waypoint exists)
+        const wpPillY = hrPillY + hrPillH + s(8)
+        const wpPillW = s(126)
 
-      this.state.widgets.wpName = createWidget(widget.TEXT, {
-        x: leftX + s(8),
-        y: wpPillY + s(4),
-        w: wpPillW - s(16),
-        h: s(22),
-        color: 0xffffff,
-        text_size: s(18),
-        align_h: align.LEFT,
-        align_v: align.CENTER_V,
-        text: ''
-      })
-      this.state.widgets.wpDist = createWidget(widget.TEXT, {
-        x: leftX + s(8),
-        y: wpPillY + s(25),
-        w: wpPillW - s(16),
-        h: s(20),
-        color: 0xe2e8f0,
-        text_size: s(17),
-        align_h: align.LEFT,
-        align_v: align.CENTER_V,
-        text: ''
-      })
-      this.state.widgets.wpClimb = createWidget(widget.TEXT, {
-        x: leftX + s(8),
-        y: wpPillY + s(44),
-        w: wpPillW - s(16),
-        h: s(20),
-        color: 0x00ff88,
-        text_size: s(17),
-        align_h: align.LEFT,
-        align_v: align.CENTER_V,
-        text: ''
-      })
+        this.state.widgets.wpName = createWidget(widget.TEXT, {
+          x: leftX + s(8),
+          y: wpPillY + s(4),
+          w: wpPillW - s(16),
+          h: s(22),
+          color: 0xffffff,
+          text_size: s(18),
+          align_h: align.LEFT,
+          align_v: align.CENTER_V,
+          text: ''
+        })
+        this.state.widgets.wpDist = createWidget(widget.TEXT, {
+          x: leftX + s(8),
+          y: wpPillY + s(25),
+          w: wpPillW - s(16),
+          h: s(20),
+          color: 0xe2e8f0,
+          text_size: s(17),
+          align_h: align.LEFT,
+          align_v: align.CENTER_V,
+          text: ''
+        })
+        this.state.widgets.wpClimb = createWidget(widget.TEXT, {
+          x: leftX + s(8),
+          y: wpPillY + s(44),
+          w: wpPillW - s(16),
+          h: s(20),
+          color: 0x00ff88,
+          text_size: s(17),
+          align_h: align.LEFT,
+          align_v: align.CENTER_V,
+          text: ''
+        })
 
-      // Speed limit sign (shown during road driving)
-      const signY = midY - Math.round(signSz / 2)
-      this.state.widgets.speedSignCanvas = createWidget(widget.CANVAS, {
-        x: leftX,
-        y: signY,
-        w: signSz,
-        h: signSz
-      })
-      this.state.widgets.speedSignText = createWidget(widget.TEXT, {
-        x: leftX,
-        y: signY,
-        w: signSz,
-        h: signSz,
-        color: 0x0b0f14,
-        text_size: s(21),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: ''
-      })
+        // Speed limit sign (shown during road driving)
+        const signY = midY - Math.round(signSz / 2)
+        this.state.widgets.speedSignCanvas = createWidget(widget.CANVAS, {
+          x: leftX,
+          y: signY,
+          w: signSz,
+          h: signSz
+        })
+        this.state.widgets.speedSignText = createWidget(widget.TEXT, {
+          x: leftX,
+          y: signY,
+          w: signSz,
+          h: signSz,
+          color: 0x0b0f14,
+          text_size: s(21),
+          align_h: align.CENTER_H,
+          align_v: align.CENTER_V,
+          text: ''
+        })
+      } catch (e4b) {}
 
       // 5. RIGHT SIDE: Mini Compass (top-right safe zone) + Translucent Zoom +/- (mid-right)
-      this.state.widgets.compassCanvas = createWidget(widget.CANVAS, {
-        x: SCREEN_W - (IS_SQUARE ? s(58) : s(110)),
-        y: IS_SQUARE ? topPillY + topPillH + s(10) : s(114),
-        w: s(44),
-        h: s(44)
-      })
-      drawCompassNeedle(this.state.widgets.compassCanvas, 0, false)
-      this.state.widgets.compassCanvas.addEventListener(event.CLICK_UP, () => {
-        this.state.lastWakeActionMs = Date.now()
-        this.state.northUpLocked = !this.state.northUpLocked
-        this.state.pendingNorthUp = this.state.northUpLocked ? 1 : 0
-        this.state.lastHeadingBucket = -999
-        drawCompassNeedle(this.state.widgets.compassCanvas, 0, this.state.northUpLocked)
-        this.vibrateShort()
-        if (this.state.widgets.status) {
-          this.state.widgets.status.setProperty(
+      try {
+        this.state.widgets.compassCanvas = createWidget(widget.CANVAS, {
+          x: SCREEN_W - (IS_SQUARE ? s(58) : s(110)),
+          y: IS_SQUARE ? topPillY + topPillH + s(10) : s(114),
+          w: s(44),
+          h: s(44)
+        })
+        drawCompassNeedle(this.state.widgets.compassCanvas, 0, false)
+        safeOn(this.state.widgets.compassCanvas, event.CLICK_UP, () => {
+          this.state.lastWakeActionMs = Date.now()
+          this.state.northUpLocked = !this.state.northUpLocked
+          this.state.pendingNorthUp = this.state.northUpLocked ? 1 : 0
+          this.state.lastHeadingBucket = -999
+          drawCompassNeedle(this.state.widgets.compassCanvas, 0, this.state.northUpLocked)
+          this.vibrateShort()
+          safeSet(
+            this.state.widgets.status,
             prop.TEXT,
             this.state.northUpLocked ? 'Kunci Utara' : 'Kompas Aktif'
           )
-        }
-        this.scheduleNextPoll(100)
-      })
+          this.scheduleNextPoll(100)
+        })
+      } catch (e5a) {}
 
       // Compact Zoom + / - buttons at mid-right safe zone
-      const zoomX = SCREEN_W - (IS_SQUARE ? s(12) : s(18)) - zoomSz
-      createWidget(widget.BUTTON, {
-        x: zoomX,
-        y: midY - zoomSz - s(4),
-        w: zoomSz,
-        h: zoomSz,
-        radius: Math.round(zoomSz / 2),
-        normal_color: 0x0a1322,
-        press_color: 0x00a8ff,
-        color: 0xffffff,
-        text_size: s(24),
-        text: '+',
-        click_func: () => {
-          this.state.lastWakeActionMs = Date.now()
-          if (this.state.zoom < 18) {
-            this.state.zoom++
-            if (this.state.widgets.status) {
-              this.state.widgets.status.setProperty(prop.TEXT, 'Zoom ' + this.state.zoom + 'x')
+      try {
+        const zoomX = SCREEN_W - (IS_SQUARE ? s(12) : s(18)) - zoomSz
+        createWidget(widget.BUTTON, {
+          x: zoomX,
+          y: midY - zoomSz - s(4),
+          w: zoomSz,
+          h: zoomSz,
+          radius: Math.round(zoomSz / 2),
+          normal_color: 0x0a1322,
+          press_color: 0x00a8ff,
+          color: 0xffffff,
+          text_size: s(24),
+          text: '+',
+          click_func: () => {
+            this.state.lastWakeActionMs = Date.now()
+            if (this.state.zoom < 18) {
+              this.state.zoom++
+              safeSet(this.state.widgets.status, prop.TEXT, 'Zoom ' + this.state.zoom + 'x')
+              this.scheduleNextPoll(100)
             }
-            this.scheduleNextPoll(100)
           }
-        }
-      })
+        })
 
-      createWidget(widget.BUTTON, {
-        x: zoomX,
-        y: midY + s(4),
-        w: zoomSz,
-        h: zoomSz,
-        radius: Math.round(zoomSz / 2),
-        normal_color: 0x0a1322,
-        press_color: 0x00a8ff,
-        color: 0xffffff,
-        text_size: s(24),
-        text: '-',
-        click_func: () => {
-          this.state.lastWakeActionMs = Date.now()
-          if (this.state.zoom > 14) {
-            this.state.zoom--
-            if (this.state.widgets.status) {
-              this.state.widgets.status.setProperty(prop.TEXT, 'Zoom ' + this.state.zoom + 'x')
+        createWidget(widget.BUTTON, {
+          x: zoomX,
+          y: midY + s(4),
+          w: zoomSz,
+          h: zoomSz,
+          radius: Math.round(zoomSz / 2),
+          normal_color: 0x0a1322,
+          press_color: 0x00a8ff,
+          color: 0xffffff,
+          text_size: s(24),
+          text: '-',
+          click_func: () => {
+            this.state.lastWakeActionMs = Date.now()
+            if (this.state.zoom > 14) {
+              this.state.zoom--
+              safeSet(this.state.widgets.status, prop.TEXT, 'Zoom ' + this.state.zoom + 'x')
+              this.scheduleNextPoll(100)
             }
-            this.scheduleNextPoll(100)
           }
-        }
-      })
+        })
+      } catch (e5b) {}
 
       // 6. BOTTOM FLOATING TRANSLUCENT GLASS PILL (Unified Telemetry + Optional Elevation Graph)
-      const botPillW = IS_SQUARE ? SCREEN_W - s(44) : s(262)
-      const botPillH = s(68)
-      const botPillX = Math.round((SCREEN_W - botPillW) / 2)
-      const botPillY = SCREEN_H - botPillH - (IS_SQUARE ? s(18) : s(26))
-      const botRadius = IS_SQUARE ? s(24) : s(28)
+      try {
+        const botPillW = IS_SQUARE ? SCREEN_W - s(44) : s(262)
+        const botPillH = s(68)
+        const botPillX = Math.round((SCREEN_W - botPillW) / 2)
+        const botPillY = SCREEN_H - botPillH - (IS_SQUARE ? s(18) : s(26))
+        const botRadius = IS_SQUARE ? s(24) : s(28)
 
-      this.state.widgets.bottomDivider = createWidget(widget.FILL_RECT, {
-        x: botPillX - 2,
-        y: botPillY - 2,
-        w: botPillW + 4,
-        h: botPillH + 4,
-        radius: botRadius + 2,
-        color: 0x38506e
-      })
-      createWidget(widget.FILL_RECT, {
-        x: botPillX,
-        y: botPillY,
-        w: botPillW,
-        h: botPillH,
-        radius: botRadius,
-        color: 0x0a1322,
-        alpha: 230
-      })
+        this.state.widgets.bottomDivider = createWidget(widget.FILL_RECT, {
+          x: botPillX - 2,
+          y: botPillY - 2,
+          w: botPillW + 4,
+          h: botPillH + 4,
+          radius: botRadius + 2,
+          color: 0x38506e
+        })
+        createWidget(widget.FILL_RECT, {
+          x: botPillX,
+          y: botPillY,
+          w: botPillW,
+          h: botPillH,
+          radius: botRadius,
+          color: 0x0a1322,
+          alpha: 230
+        })
 
-      const elevPad = s(18)
-      const elevW = botPillW - elevPad * 2
-      const elevH = botPillH - s(12)
-      this.state.elevW = elevW
-      this.state.elevH = elevH
-      this.state.widgets.elevCanvas = createWidget(widget.CANVAS, {
-        x: botPillX + elevPad,
-        y: botPillY + s(6),
-        w: elevW,
-        h: elevH
-      })
+        const elevPad = s(18)
+        const elevW = botPillW - elevPad * 2
+        const elevH = botPillH - s(12)
+        this.state.elevW = elevW
+        this.state.elevH = elevH
+        this.state.widgets.elevCanvas = createWidget(widget.CANVAS, {
+          x: botPillX + elevPad,
+          y: botPillY + s(6),
+          w: elevW,
+          h: elevH
+        })
 
-      // 3 crisp telemetry columns inside bottom pill (shared cleanly between Road & Trail/Elev!)
-      const colPad = s(14)
-      const colW = Math.floor((botPillW - colPad * 2) / 3)
-      const rowY = botPillY + s(8)
+        // 3 crisp telemetry columns inside bottom pill (shared cleanly between Road & Trail/Elev!)
+        const colPad = s(14)
+        const colW = Math.floor((botPillW - colPad * 2) / 3)
+        const rowY = botPillY + s(8)
 
-      this.state.widgets.eta = createWidget(widget.TEXT, {
-        x: botPillX + colPad,
-        y: rowY,
-        w: colW,
-        h: s(30),
-        color: 0x00ff88,
-        text_size: s(20),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: '--'
-      })
+        this.state.widgets.eta = createWidget(widget.TEXT, {
+          x: botPillX + colPad,
+          y: rowY,
+          w: colW,
+          h: s(30),
+          color: 0x00ff88,
+          text_size: s(20),
+          align_h: align.CENTER_H,
+          align_v: align.CENTER_V,
+          text: '--'
+        })
 
-      this.state.widgets.totalDist = createWidget(widget.TEXT, {
-        x: botPillX + colPad + colW,
-        y: rowY,
-        w: colW,
-        h: s(30),
-        color: 0xffffff,
-        text_size: s(20),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: '--'
-      })
+        this.state.widgets.totalDist = createWidget(widget.TEXT, {
+          x: botPillX + colPad + colW,
+          y: rowY,
+          w: colW,
+          h: s(30),
+          color: 0xffffff,
+          text_size: s(20),
+          align_h: align.CENTER_H,
+          align_v: align.CENTER_V,
+          text: '--'
+        })
 
-      this.state.widgets.speed = createWidget(widget.TEXT, {
-        x: botPillX + colPad + colW * 2,
-        y: rowY,
-        w: colW,
-        h: s(30),
-        color: 0xff9100,
-        text_size: s(20),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: '0 km/j'
-      })
+        this.state.widgets.speed = createWidget(widget.TEXT, {
+          x: botPillX + colPad + colW * 2,
+          y: rowY,
+          w: colW,
+          h: s(30),
+          color: 0xff9100,
+          text_size: s(20),
+          align_h: align.CENTER_H,
+          align_v: align.CENTER_V,
+          text: '0 km/j'
+        })
 
-      this.state.widgets.status = createWidget(widget.TEXT, {
-        x: botPillX + s(16),
-        y: botPillY + s(40),
-        w: botPillW - s(32),
-        h: s(22),
-        color: 0x9fb3c8,
-        text_size: s(15),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: 'Menghubungkan...'
-      })
+        this.state.widgets.status = createWidget(widget.TEXT, {
+          x: botPillX + s(16),
+          y: botPillY + s(40),
+          w: botPillW - s(32),
+          h: s(22),
+          color: 0x9fb3c8,
+          text_size: s(15),
+          align_h: align.CENTER_H,
+          align_v: align.CENTER_V,
+          text: 'Menghubungkan...'
+        })
 
-      // Tap bottom pill to toggle Elevation Graph vs Road Telemetry
-      const toggleFooterMode = () => {
-        this.state.preferRoadFooter = !this.state.preferRoadFooter
-        this.state.lastElevKey = ''
-        this.state.lastWakeActionMs = Date.now()
-      }
-      this.state.widgets.status.addEventListener(event.CLICK_UP, toggleFooterMode)
-      this.state.widgets.totalDist.addEventListener(event.CLICK_UP, toggleFooterMode)
+        // Tap bottom pill to toggle Elevation Graph vs Road Telemetry
+        const toggleFooterMode = () => {
+          this.state.preferRoadFooter = !this.state.preferRoadFooter
+          this.state.lastElevKey = ''
+          this.state.lastWakeActionMs = Date.now()
+        }
+        safeOn(this.state.widgets.status, event.CLICK_UP, toggleFooterMode)
+        safeOn(this.state.widgets.totalDist, event.CLICK_UP, toggleFooterMode)
+      } catch (e6) {}
 
       // 7. AMOLED AUTO SCREEN-OFF BATTERY SAVER CURTAIN (pure black, wakes on turn or tap)
-      this.state.widgets.sleepOverlay = createWidget(widget.FILL_RECT, {
-        x: 0,
-        y: 0,
-        w: SCREEN_W,
-        h: SCREEN_H,
-        color: 0x000000
-      })
-      safeSet(this.state.widgets.sleepOverlay, prop.VISIBLE, false)
-      this.state.widgets.sleepOverlay.addEventListener(event.CLICK_UP, () => {
-        this.setSleepCurtain(false)
-      })
+      try {
+        this.state.widgets.sleepOverlay = createWidget(widget.FILL_RECT, {
+          x: 0,
+          y: 0,
+          w: SCREEN_W,
+          h: SCREEN_H,
+          color: 0x000000
+        })
+        safeSet(this.state.widgets.sleepOverlay, prop.VISIBLE, false)
+        safeOn(this.state.widgets.sleepOverlay, event.CLICK_UP, () => {
+          this.setSleepCurtain(false)
+        })
 
-      this.state.widgets.sleepText = createWidget(widget.TEXT, {
-        x: s(40),
-        y: Math.round(SCREEN_H / 2) - s(30),
-        w: SCREEN_W - s(80),
-        h: s(60),
-        color: 0x334e68,
-        text_size: s(20),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: 'Hemat Baterai\nKetuk / Tunggu Belokan'
-      })
-      safeSet(this.state.widgets.sleepText, prop.VISIBLE, false)
-      this.state.widgets.sleepText.addEventListener(event.CLICK_UP, () => {
-        this.setSleepCurtain(false)
-      })
+        this.state.widgets.sleepText = createWidget(widget.TEXT, {
+          x: s(40),
+          y: Math.round(SCREEN_H / 2) - s(30),
+          w: SCREEN_W - s(80),
+          h: s(60),
+          color: 0x334e68,
+          text_size: s(20),
+          align_h: align.CENTER_H,
+          align_v: align.CENTER_V,
+          text: 'Hemat Baterai\nKetuk / Tunggu Belokan'
+        })
+        safeSet(this.state.widgets.sleepText, prop.VISIBLE, false)
+        safeOn(this.state.widgets.sleepText, event.CLICK_UP, () => {
+          this.setSleepCurtain(false)
+        })
+      } catch (e7) {}
 
-      this.drawMiniMap([])
+      try {
+        this.drawMiniMap([])
+      } catch (e8) {}
       } catch (err) {
         safeSet(this.state.widgets.street, prop.TEXT, 'ERR:' + String(err).slice(0, 22))
       }
@@ -782,10 +795,12 @@ Page(
         .then((res) => {
           if (this.state.destroyed) return
           if (res && res.ok && res.data) {
-            this.updateUI(res.data)
+            try {
+              this.updateUI(res.data)
+            } catch (e) {}
           } else {
             const msg = res && res.error ? res.error : 'Server HP mati'
-            this.state.widgets.status.setProperty(prop.TEXT, msg)
+            safeSet(this.state.widgets.status, prop.TEXT, msg)
           }
           const nextDelay = this.state.isScreenSleeping ? 2000 : 1000
           this.scheduleNextPoll(nextDelay)
@@ -798,7 +813,8 @@ Page(
               : typeof err === 'string'
                 ? err
                 : 'BLE timeout'
-          this.state.widgets.status.setProperty(
+          safeSet(
+            this.state.widgets.status,
             prop.TEXT,
             'Err: ' + String(errStr).slice(0, 24)
           )
@@ -829,29 +845,31 @@ Page(
           this.state.lastManeuver = 'idle'
           drawManeuverIcon(w.arrowCanvas, 'idle', false)
         }
-        w.distTurn.setProperty(prop.COLOR, 0xffffff)
-        w.distTurn.setProperty(prop.TEXT, 'Siap')
+        safeSet(w.distTurn, prop.COLOR, 0xffffff)
+        safeSet(w.distTurn, prop.TEXT, 'Siap')
         safeSet(w.topDivider, prop.COLOR, 0x38506e)
         safeSet(w.bottomDivider, prop.COLOR, 0x38506e)
-        w.street.setProperty(prop.TEXT, 'Pilih tujuan / GPX di HP')
-        w.turnBarFill.setProperty(prop.W, s(8))
-        safeSet(w.hrPillBg, prop.VISIBLE, false)
-        w.hrPaceText.setProperty(prop.TEXT, '')
-        safeSet(w.wpPillBg, prop.VISIBLE, false)
-        w.wpName.setProperty(prop.TEXT, '')
-        w.wpDist.setProperty(prop.TEXT, '')
-        w.wpClimb.setProperty(prop.TEXT, '')
+        safeSet(w.street, prop.TEXT, 'Pilih tujuan / GPX di HP')
+        safeSet(w.turnBarFill, prop.W, s(8))
+        safeSet(w.hrPaceText, prop.TEXT, '')
+        safeSet(w.wpName, prop.TEXT, '')
+        safeSet(w.wpDist, prop.TEXT, '')
+        safeSet(w.wpClimb, prop.TEXT, '')
         safeSet(w.elevCanvas, prop.VISIBLE, false)
-        w.elevCanvas.clear({ x: 0, y: 0, w: this.state.elevW, h: this.state.elevH })
-        w.eta.setProperty(prop.VISIBLE, true)
-        w.totalDist.setProperty(prop.VISIBLE, true)
-        w.speed.setProperty(prop.VISIBLE, true)
-        w.status.setProperty(prop.VISIBLE, true)
-        w.eta.setProperty(prop.TEXT, '--')
-        w.totalDist.setProperty(prop.TEXT, '--')
-        w.speed.setProperty(prop.COLOR, 0x00e5ff)
-        w.speed.setProperty(prop.TEXT, (nav.speedKmh || 0) + ' km/j')
-        w.status.setProperty(prop.TEXT, (nav.vehicle || 'Motor') + ' • Terhubung')
+        if (w.elevCanvas) {
+          try {
+            w.elevCanvas.clear({ x: 0, y: 0, w: this.state.elevW, h: this.state.elevH })
+          } catch (e) {}
+        }
+        safeSet(w.eta, prop.VISIBLE, true)
+        safeSet(w.totalDist, prop.VISIBLE, true)
+        safeSet(w.speed, prop.VISIBLE, true)
+        safeSet(w.status, prop.VISIBLE, true)
+        safeSet(w.eta, prop.TEXT, '--')
+        safeSet(w.totalDist, prop.TEXT, '--')
+        safeSet(w.speed, prop.COLOR, 0x00e5ff)
+        safeSet(w.speed, prop.TEXT, (nav.speedKmh || 0) + ' km/j')
+        safeSet(w.status, prop.TEXT, (nav.vehicle || 'Motor') + ' • Terhubung')
         if (!this.state.hasRealMap) {
           this.drawMiniMap([])
         }
@@ -892,22 +910,24 @@ Page(
 
       const isHeadingBackBanner = isHeadingBack && nav.nextStreet === 'Heading back'
       if (isOffRoute) {
-        w.distTurn.setProperty(prop.TEXT, 'Keluar Jalur')
-        w.distTurn.setProperty(prop.COLOR, 0xff3b30)
-        w.street.setProperty(prop.TEXT, 'Kembali ' + (nav.offRouteDist || 0) + ' m')
+        safeSet(w.distTurn, prop.TEXT, 'Keluar Jalur')
+        safeSet(w.distTurn, prop.COLOR, 0xff3b30)
+        safeSet(w.street, prop.TEXT, 'Kembali ' + (nav.offRouteDist || 0) + ' m')
         safeSet(w.topDivider, prop.COLOR, 0xff3b30)
         if (now - this.state.lastOverspeedVibMs > 15000) {
           this.state.lastOverspeedVibMs = now
           this.vibrateDouble()
         }
       } else {
-        w.distTurn.setProperty(prop.COLOR, 0xffffff)
+        safeSet(w.distTurn, prop.COLOR, 0xffffff)
         if (!nav.overspeed) safeSet(w.topDivider, prop.COLOR, 0x38506e)
-        w.distTurn.setProperty(
+        safeSet(
+          w.distTurn,
           prop.TEXT,
           isHeadingBackBanner ? 'Balik Start' : formatDistance(nav.distanceToTurn)
         )
-        w.street.setProperty(
+        safeSet(
+          w.street,
           prop.TEXT,
           isHeadingBackBanner ? 'Kembali ke Start' : (nav.nextStreet || nav.streetName || 'Ikuti rute')
         )
@@ -915,44 +935,39 @@ Page(
 
       // Orange turn progress bar
       const pct = Math.max(5, Math.min(100, nav.turnProgress || 20))
-      w.turnBarFill.setProperty(prop.W, Math.max(s(10), Math.round((this.state.turnBarMaxW * pct) / 100)))
+      safeSet(w.turnBarFill, prop.W, Math.max(s(10), Math.round((this.state.turnBarMaxW * pct) / 100)))
 
-      // Mid-Left Floating Glass Pill: HR/Pace (Trail/Bike) + Optional Next Waypoint Pill
+      // Mid-Left Floating HUD: HR/Pace (Trail/Bike) + Optional Next Waypoint
       if (isTrail) {
         const altMetric = isBike ? (Math.round(nav.speedKmh || 0) + ' km/j') : (nav.paceText || '--:--')
         const showHr = !this.state.showPaceInsteadOfHr && this.state.heartRate > 0
         const hrLabel = showHr ? ('♥ ' + this.state.heartRate) : altMetric
-        safeSet(w.hrPillBg, prop.VISIBLE, true)
-        w.hrPaceText.setProperty(prop.TEXT, hrLabel)
-        w.hrPaceText.setProperty(prop.COLOR, showHr ? 0xff5252 : 0x00e5ff)
+        safeSet(w.hrPaceText, prop.TEXT, hrLabel)
+        safeSet(w.hrPaceText, prop.COLOR, showHr ? 0xff5252 : 0x00e5ff)
 
         const wpName = nav.nextWpName || ''
         if (wpName) {
-          safeSet(w.wpPillBg, prop.VISIBLE, true)
-          w.wpName.setProperty(prop.TEXT, wpName.slice(0, 11))
-          w.wpDist.setProperty(prop.TEXT, formatDistance(nav.nextWpDist))
-          w.wpClimb.setProperty(prop.TEXT, nav.nextWpClimb > 0 ? '↑ ' + nav.nextWpClimb + ' m' : '')
+          safeSet(w.wpName, prop.TEXT, wpName.slice(0, 11))
+          safeSet(w.wpDist, prop.TEXT, formatDistance(nav.nextWpDist))
+          safeSet(w.wpClimb, prop.TEXT, nav.nextWpClimb > 0 ? '↑ ' + nav.nextWpClimb + ' m' : '')
         } else {
-          safeSet(w.wpPillBg, prop.VISIBLE, false)
-          w.wpName.setProperty(prop.TEXT, '')
-          w.wpDist.setProperty(prop.TEXT, '')
-          w.wpClimb.setProperty(prop.TEXT, '')
+          safeSet(w.wpName, prop.TEXT, '')
+          safeSet(w.wpDist, prop.TEXT, '')
+          safeSet(w.wpClimb, prop.TEXT, '')
         }
       } else {
-        safeSet(w.hrPillBg, prop.VISIBLE, false)
-        w.hrPaceText.setProperty(prop.TEXT, '')
-        safeSet(w.wpPillBg, prop.VISIBLE, false)
-        w.wpName.setProperty(prop.TEXT, '')
-        w.wpDist.setProperty(prop.TEXT, '')
-        w.wpClimb.setProperty(prop.TEXT, '')
+        safeSet(w.hrPaceText, prop.TEXT, '')
+        safeSet(w.wpName, prop.TEXT, '')
+        safeSet(w.wpDist, prop.TEXT, '')
+        safeSet(w.wpClimb, prop.TEXT, '')
       }
 
       // Bottom Floating Glass Pill: Unified Clean Telemetry + Subtle Elevation Graph behind text
       const hasElevGraph = Boolean(nav.hasElevation && nav.elevBins && nav.elevBins.length >= 4 && !this.state.preferRoadFooter)
-      w.eta.setProperty(prop.VISIBLE, true)
-      w.totalDist.setProperty(prop.VISIBLE, true)
-      w.speed.setProperty(prop.VISIBLE, true)
-      w.status.setProperty(prop.VISIBLE, true)
+      safeSet(w.eta, prop.VISIBLE, true)
+      safeSet(w.totalDist, prop.VISIBLE, true)
+      safeSet(w.speed, prop.VISIBLE, true)
+      safeSet(w.status, prop.VISIBLE, true)
 
       const distStr = formatDistance(nav.totalDistance)
       const arrivalStr = nav.arrivalTime || formatEta(nav.etaSeconds)
@@ -960,8 +975,8 @@ Page(
       const bat = this.state.autoScreenOff ? ' • 🔋' : ''
 
       if (hasElevGraph) {
-        w.elevCanvas.setProperty(prop.VISIBLE, true)
-        w.status.setProperty(prop.VISIBLE, false)
+        safeSet(w.elevCanvas, prop.VISIBLE, true)
+        safeSet(w.status, prop.VISIBLE, false)
         const elevKey = nav.elevBins.join(',')
         if (this.state.lastElevKey !== elevKey) {
           this.state.lastElevKey = elevKey
@@ -969,22 +984,22 @@ Page(
         }
         const showDescent = isHeadingBack && (nav.descentAhead || 0) > (nav.climbAhead || 0)
         const elevTxt = showDescent ? '↓ ' + (nav.descentAhead || 0) + ' m' : '↑ ' + (nav.climbAhead || 0) + ' m'
-        w.eta.setProperty(prop.COLOR, 0x00ff88)
-        w.eta.setProperty(prop.TEXT, distStr)
-        w.totalDist.setProperty(prop.COLOR, 0xffffff)
-        w.totalDist.setProperty(prop.TEXT, arrivalStr)
-        w.speed.setProperty(prop.COLOR, 0xff9100)
-        w.speed.setProperty(prop.TEXT, elevTxt)
+        safeSet(w.eta, prop.COLOR, 0x00ff88)
+        safeSet(w.eta, prop.TEXT, distStr)
+        safeSet(w.totalDist, prop.COLOR, 0xffffff)
+        safeSet(w.totalDist, prop.TEXT, arrivalStr)
+        safeSet(w.speed, prop.COLOR, 0xff9100)
+        safeSet(w.speed, prop.TEXT, elevTxt)
       } else {
-        w.elevCanvas.setProperty(prop.VISIBLE, false)
-        w.status.setProperty(prop.VISIBLE, true)
-        w.eta.setProperty(prop.COLOR, 0x00ff88)
-        w.eta.setProperty(prop.TEXT, distStr)
-        w.totalDist.setProperty(prop.COLOR, 0xffffff)
-        w.totalDist.setProperty(prop.TEXT, arrivalStr)
-        w.speed.setProperty(prop.COLOR, nav.overspeed ? 0xff3b30 : 0x00e5ff)
-        w.speed.setProperty(prop.TEXT, Math.round(nav.speedKmh || 0) + ' km/j')
-        w.status.setProperty(prop.TEXT, veh + ' • ' + formatEta(nav.etaSeconds) + bat)
+        safeSet(w.elevCanvas, prop.VISIBLE, false)
+        safeSet(w.status, prop.VISIBLE, true)
+        safeSet(w.eta, prop.COLOR, 0x00ff88)
+        safeSet(w.eta, prop.TEXT, distStr)
+        safeSet(w.totalDist, prop.COLOR, 0xffffff)
+        safeSet(w.totalDist, prop.TEXT, arrivalStr)
+        safeSet(w.speed, prop.COLOR, nav.overspeed ? 0xff3b30 : 0x00e5ff)
+        safeSet(w.speed, prop.TEXT, Math.round(nav.speedKmh || 0) + ' km/j')
+        safeSet(w.status, prop.TEXT, veh + ' • ' + formatEta(nav.etaSeconds) + bat)
       }
 
       if (!this.state.hasRealMap) {
