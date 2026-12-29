@@ -235,11 +235,13 @@ Page(
     onInit() {
       this.state.destroyed = false
       this.state.lastWakeActionMs = Date.now()
-      try {
-        if (typeof setStatusBarVisible === 'function') {
-          setStatusBarVisible(false)
-        }
-      } catch (e) {}
+      if (IS_SQUARE) {
+        try {
+          if (typeof setStatusBarVisible === 'function') {
+            setStatusBarVisible(false)
+          }
+        } catch (e) {}
+      }
       this.keepScreenAwake(20000)
       try {
         setWakeUpRelaunch({ relaunch: true })
@@ -298,11 +300,14 @@ Page(
     },
 
     build() {
+      if (IS_SQUARE) {
+        try {
+          if (typeof setStatusBarVisible === 'function') {
+            setStatusBarVisible(false)
+          }
+        } catch (e) {}
+      }
       try {
-        if (typeof setStatusBarVisible === 'function') {
-          setStatusBarVisible(false)
-        }
-      } catch (e) {}
       const midY = Math.round(SCREEN_H / 2)
       const signSz = s(52)
       const zoomSz = s(44)
@@ -341,6 +346,14 @@ Page(
       const topPillY = IS_SQUARE ? s(18) : s(26)
       const topRadius = IS_SQUARE ? s(26) : s(30)
 
+      this.state.widgets.topDivider = createWidget(widget.FILL_RECT, {
+        x: topPillX - 2,
+        y: topPillY - 2,
+        w: topPillW + 4,
+        h: topPillH + 4,
+        radius: topRadius + 2,
+        color: 0x38506e
+      })
       createWidget(widget.FILL_RECT, {
         x: topPillX,
         y: topPillY,
@@ -348,16 +361,7 @@ Page(
         h: topPillH,
         radius: topRadius,
         color: 0x0a1322,
-        alpha: 175
-      })
-      this.state.widgets.topDivider = createWidget(widget.STROKE_RECT, {
-        x: topPillX,
-        y: topPillY,
-        w: topPillW,
-        h: topPillH,
-        radius: topRadius,
-        line_width: 2,
-        color: 0x38506e
+        alpha: 224
       })
 
       const arrowX = topPillX + s(16)
@@ -418,24 +422,11 @@ Page(
       })
       this.state.turnBarMaxW = barW
 
-      // 4b. MID-LEFT FLOATING GLASS PILL: HR/Pace (Trail HUD) OR Speed Limit Sign (Road)
+      // 4b. MID-LEFT FLOATING HUD: HR/Pace (Trail HUD) OR Speed Limit Sign (Road)
       const leftX = IS_SQUARE ? s(10) : s(16)
       const hrPillW = s(104)
       const hrPillH = s(42)
       const hrPillY = midY - Math.round(hrPillH / 2)
-
-      try {
-        this.state.widgets.hrPillBg = createWidget(widget.FILL_RECT, {
-          x: leftX,
-          y: hrPillY,
-          w: hrPillW,
-          h: hrPillH,
-          radius: Math.round(hrPillH / 2),
-          color: 0x0a1322,
-          alpha: 190
-        })
-        safeSet(this.state.widgets.hrPillBg, prop.VISIBLE, false)
-      } catch (e) {}
 
       this.state.widgets.hrPaceText = createWidget(widget.TEXT, {
         x: leftX,
@@ -453,22 +444,10 @@ Page(
         this.state.lastWakeActionMs = Date.now()
       })
 
-      // Compact Waypoint Glass Pill (shown only when hiking/touring next waypoint exists)
+      // Compact Waypoint HUD (shown only when hiking/touring next waypoint exists)
       const wpPillY = hrPillY + hrPillH + s(8)
       const wpPillW = s(126)
       const wpPillH = s(68)
-      try {
-        this.state.widgets.wpPillBg = createWidget(widget.FILL_RECT, {
-          x: leftX,
-          y: wpPillY,
-          w: wpPillW,
-          h: wpPillH,
-          radius: s(16),
-          color: 0x0a1322,
-          alpha: 190
-        })
-        safeSet(this.state.widgets.wpPillBg, prop.VISIBLE, false)
-      } catch (e) {}
 
       this.state.widgets.wpName = createWidget(widget.TEXT, {
         x: leftX + s(8),
@@ -603,6 +582,14 @@ Page(
       const botPillY = SCREEN_H - botPillH - (IS_SQUARE ? s(18) : s(26))
       const botRadius = IS_SQUARE ? s(24) : s(28)
 
+      this.state.widgets.bottomDivider = createWidget(widget.FILL_RECT, {
+        x: botPillX - 2,
+        y: botPillY - 2,
+        w: botPillW + 4,
+        h: botPillH + 4,
+        radius: botRadius + 2,
+        color: 0x38506e
+      })
       createWidget(widget.FILL_RECT, {
         x: botPillX,
         y: botPillY,
@@ -610,16 +597,7 @@ Page(
         h: botPillH,
         radius: botRadius,
         color: 0x0a1322,
-        alpha: 175
-      })
-      this.state.widgets.bottomDivider = createWidget(widget.STROKE_RECT, {
-        x: botPillX,
-        y: botPillY,
-        w: botPillW,
-        h: botPillH,
-        radius: botRadius,
-        line_width: 2,
-        color: 0x38506e
+        alpha: 230
       })
 
       const elevPad = s(18)
@@ -704,7 +682,7 @@ Page(
         h: SCREEN_H,
         color: 0x000000
       })
-      this.state.widgets.sleepOverlay.setProperty(prop.VISIBLE, false)
+      safeSet(this.state.widgets.sleepOverlay, prop.VISIBLE, false)
       this.state.widgets.sleepOverlay.addEventListener(event.CLICK_UP, () => {
         this.setSleepCurtain(false)
       })
@@ -720,12 +698,15 @@ Page(
         align_v: align.CENTER_V,
         text: 'Hemat Baterai\nKetuk / Tunggu Belokan'
       })
-      this.state.widgets.sleepText.setProperty(prop.VISIBLE, false)
+      safeSet(this.state.widgets.sleepText, prop.VISIBLE, false)
       this.state.widgets.sleepText.addEventListener(event.CLICK_UP, () => {
         this.setSleepCurtain(false)
       })
 
       this.drawMiniMap([])
+      } catch (err) {
+        safeSet(this.state.widgets.street, prop.TEXT, 'ERR:' + String(err).slice(0, 22))
+      }
       this.scheduleNextPoll(300)
     },
 
