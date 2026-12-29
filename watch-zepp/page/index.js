@@ -26,6 +26,13 @@ function s(v) {
   return Math.round((v * SCREEN_W) / 480)
 }
 
+function safeSet(w, p, v) {
+  if (!w) return
+  try {
+    w.setProperty(p, v)
+  } catch (e) {}
+}
+
 function formatDistance(meters) {
   if (meters === null || meters === undefined || isNaN(meters)) return '--'
   if (meters >= 1000) {
@@ -417,26 +424,18 @@ Page(
       const hrPillH = s(42)
       const hrPillY = midY - Math.round(hrPillH / 2)
 
-      this.state.widgets.hrPillBg = createWidget(widget.FILL_RECT, {
-        x: leftX,
-        y: hrPillY,
-        w: hrPillW,
-        h: hrPillH,
-        radius: Math.round(hrPillH / 2),
-        color: 0x0a1322,
-        alpha: 175
-      })
-      this.state.widgets.hrPillBorder = createWidget(widget.STROKE_RECT, {
-        x: leftX,
-        y: hrPillY,
-        w: hrPillW,
-        h: hrPillH,
-        radius: Math.round(hrPillH / 2),
-        line_width: 2,
-        color: 0x38506e
-      })
-      this.state.widgets.hrPillBg.setProperty(prop.VISIBLE, false)
-      this.state.widgets.hrPillBorder.setProperty(prop.VISIBLE, false)
+      try {
+        this.state.widgets.hrPillBg = createWidget(widget.FILL_RECT, {
+          x: leftX,
+          y: hrPillY,
+          w: hrPillW,
+          h: hrPillH,
+          radius: Math.round(hrPillH / 2),
+          color: 0x0a1322,
+          alpha: 190
+        })
+        safeSet(this.state.widgets.hrPillBg, prop.VISIBLE, false)
+      } catch (e) {}
 
       this.state.widgets.hrPaceText = createWidget(widget.TEXT, {
         x: leftX,
@@ -458,16 +457,18 @@ Page(
       const wpPillY = hrPillY + hrPillH + s(8)
       const wpPillW = s(126)
       const wpPillH = s(68)
-      this.state.widgets.wpPillBg = createWidget(widget.FILL_RECT, {
-        x: leftX,
-        y: wpPillY,
-        w: wpPillW,
-        h: wpPillH,
-        radius: s(16),
-        color: 0x0a1322,
-        alpha: 175
-      })
-      this.state.widgets.wpPillBg.setProperty(prop.VISIBLE, false)
+      try {
+        this.state.widgets.wpPillBg = createWidget(widget.FILL_RECT, {
+          x: leftX,
+          y: wpPillY,
+          w: wpPillW,
+          h: wpPillH,
+          radius: s(16),
+          color: 0x0a1322,
+          alpha: 190
+        })
+        safeSet(this.state.widgets.wpPillBg, prop.VISIBLE, false)
+      } catch (e) {}
 
       this.state.widgets.wpName = createWidget(widget.TEXT, {
         x: leftX + s(8),
@@ -849,18 +850,17 @@ Page(
         }
         w.distTurn.setProperty(prop.COLOR, 0xffffff)
         w.distTurn.setProperty(prop.TEXT, 'Siap')
-        if (w.topDivider) w.topDivider.setProperty(prop.COLOR, 0x38506e)
-        if (w.bottomDivider) w.bottomDivider.setProperty(prop.COLOR, 0x38506e)
+        safeSet(w.topDivider, prop.COLOR, 0x38506e)
+        safeSet(w.bottomDivider, prop.COLOR, 0x38506e)
         w.street.setProperty(prop.TEXT, 'Pilih tujuan / GPX di HP')
         w.turnBarFill.setProperty(prop.W, s(8))
-        w.hrPillBg.setProperty(prop.VISIBLE, false)
-        w.hrPillBorder.setProperty(prop.VISIBLE, false)
+        safeSet(w.hrPillBg, prop.VISIBLE, false)
         w.hrPaceText.setProperty(prop.TEXT, '')
-        w.wpPillBg.setProperty(prop.VISIBLE, false)
+        safeSet(w.wpPillBg, prop.VISIBLE, false)
         w.wpName.setProperty(prop.TEXT, '')
         w.wpDist.setProperty(prop.TEXT, '')
         w.wpClimb.setProperty(prop.TEXT, '')
-        w.elevCanvas.setProperty(prop.VISIBLE, false)
+        safeSet(w.elevCanvas, prop.VISIBLE, false)
         w.elevCanvas.clear({ x: 0, y: 0, w: this.state.elevW, h: this.state.elevH })
         w.eta.setProperty(prop.VISIBLE, true)
         w.totalDist.setProperty(prop.VISIBLE, true)
@@ -914,14 +914,14 @@ Page(
         w.distTurn.setProperty(prop.TEXT, 'Keluar Jalur')
         w.distTurn.setProperty(prop.COLOR, 0xff3b30)
         w.street.setProperty(prop.TEXT, 'Kembali ' + (nav.offRouteDist || 0) + ' m')
-        if (w.topDivider) w.topDivider.setProperty(prop.COLOR, 0xff3b30)
+        safeSet(w.topDivider, prop.COLOR, 0xff3b30)
         if (now - this.state.lastOverspeedVibMs > 15000) {
           this.state.lastOverspeedVibMs = now
           this.vibrateDouble()
         }
       } else {
         w.distTurn.setProperty(prop.COLOR, 0xffffff)
-        if (w.topDivider && !nav.overspeed) w.topDivider.setProperty(prop.COLOR, 0x38506e)
+        if (!nav.overspeed) safeSet(w.topDivider, prop.COLOR, 0x38506e)
         w.distTurn.setProperty(
           prop.TEXT,
           isHeadingBackBanner ? 'Balik Start' : formatDistance(nav.distanceToTurn)
@@ -941,28 +941,26 @@ Page(
         const altMetric = isBike ? (Math.round(nav.speedKmh || 0) + ' km/j') : (nav.paceText || '--:--')
         const showHr = !this.state.showPaceInsteadOfHr && this.state.heartRate > 0
         const hrLabel = showHr ? ('♥ ' + this.state.heartRate) : altMetric
-        w.hrPillBg.setProperty(prop.VISIBLE, true)
-        w.hrPillBorder.setProperty(prop.VISIBLE, true)
+        safeSet(w.hrPillBg, prop.VISIBLE, true)
         w.hrPaceText.setProperty(prop.TEXT, hrLabel)
         w.hrPaceText.setProperty(prop.COLOR, showHr ? 0xff5252 : 0x00e5ff)
 
         const wpName = nav.nextWpName || ''
         if (wpName) {
-          w.wpPillBg.setProperty(prop.VISIBLE, true)
+          safeSet(w.wpPillBg, prop.VISIBLE, true)
           w.wpName.setProperty(prop.TEXT, wpName.slice(0, 11))
           w.wpDist.setProperty(prop.TEXT, formatDistance(nav.nextWpDist))
           w.wpClimb.setProperty(prop.TEXT, nav.nextWpClimb > 0 ? '↑ ' + nav.nextWpClimb + ' m' : '')
         } else {
-          w.wpPillBg.setProperty(prop.VISIBLE, false)
+          safeSet(w.wpPillBg, prop.VISIBLE, false)
           w.wpName.setProperty(prop.TEXT, '')
           w.wpDist.setProperty(prop.TEXT, '')
           w.wpClimb.setProperty(prop.TEXT, '')
         }
       } else {
-        w.hrPillBg.setProperty(prop.VISIBLE, false)
-        w.hrPillBorder.setProperty(prop.VISIBLE, false)
+        safeSet(w.hrPillBg, prop.VISIBLE, false)
         w.hrPaceText.setProperty(prop.TEXT, '')
-        w.wpPillBg.setProperty(prop.VISIBLE, false)
+        safeSet(w.wpPillBg, prop.VISIBLE, false)
         w.wpName.setProperty(prop.TEXT, '')
         w.wpDist.setProperty(prop.TEXT, '')
         w.wpClimb.setProperty(prop.TEXT, '')
@@ -1050,9 +1048,9 @@ Page(
 
         const speedColor = overspeed ? 0xff3b30 : 0x00e5ff
         const divColor = overspeed ? 0xff3b30 : 0x38506e
-        if (w.speed) w.speed.setProperty(prop.COLOR, speedColor)
-        if (w.topDivider) w.topDivider.setProperty(prop.COLOR, divColor)
-        if (w.bottomDivider) w.bottomDivider.setProperty(prop.COLOR, divColor)
+        safeSet(w.speed, prop.COLOR, speedColor)
+        safeSet(w.topDivider, prop.COLOR, divColor)
+        safeSet(w.bottomDivider, prop.COLOR, divColor)
       }
 
       if (overspeed) {

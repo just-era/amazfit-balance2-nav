@@ -5,8 +5,8 @@
     "appName": "Amazfit Nav",
     "appType": "app",
     "version": {
-      "code": 10,
-      "name": "5.2.6"
+      "code": 11,
+      "name": "5.2.7"
     },
     "icon": "icon.png",
     "vender": "community",
