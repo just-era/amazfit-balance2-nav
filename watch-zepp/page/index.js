@@ -1,5 +1,5 @@
 import { BasePage } from '@zeppos/zml/base-page'
-import { createWidget, deleteWidget, widget, align, prop, event } from '@zos/ui'
+import { createWidget, deleteWidget, widget, align, prop, event, setStatusBarVisible } from '@zos/ui'
 import { rmSync } from '@zos/fs'
 import { getDeviceInfo } from '@zos/device'
 import {
@@ -13,13 +13,15 @@ import { Vibrator, HeartRate } from '@zos/sensor'
 
 let SCREEN_W = 480
 let SCREEN_H = 480
+let IS_SQUARE = false
 try {
   const info = getDeviceInfo()
   if (info && info.width > 0) SCREEN_W = info.width
   if (info && info.height > 0) SCREEN_H = info.height
-} catch (e) {}
-
-const IS_SQUARE = SCREEN_W !== SCREEN_H
+  IS_SQUARE = (info && info.screenShape === 0) || SCREEN_W !== SCREEN_H
+} catch (e) {
+  IS_SQUARE = SCREEN_W !== SCREEN_H
+}
 function s(v) {
   return Math.round((v * SCREEN_W) / 480)
 }
@@ -226,6 +228,11 @@ Page(
     onInit() {
       this.state.destroyed = false
       this.state.lastWakeActionMs = Date.now()
+      try {
+        if (typeof setStatusBarVisible === 'function') {
+          setStatusBarVisible(false)
+        }
+      } catch (e) {}
       this.keepScreenAwake(20000)
       try {
         setWakeUpRelaunch({ relaunch: true })
@@ -284,6 +291,11 @@ Page(
     },
 
     build() {
+      try {
+        if (typeof setStatusBarVisible === 'function') {
+          setStatusBarVisible(false)
+        }
+      } catch (e) {}
       const midY = Math.round(SCREEN_H / 2)
       const signSz = s(52)
       const zoomSz = s(44)
@@ -316,11 +328,11 @@ Page(
       })
 
       // 4. TOP FLOATING TRANSLUCENT GLASS PILL (Next turn + distance + orange progress bar)
-      const topPillW = IS_SQUARE ? SCREEN_W - s(24) : s(252)
+      const topPillW = IS_SQUARE ? SCREEN_W - s(44) : s(252)
       const topPillH = s(88)
       const topPillX = Math.round((SCREEN_W - topPillW) / 2)
-      const topPillY = IS_SQUARE ? s(10) : s(26)
-      const topRadius = IS_SQUARE ? s(20) : s(30)
+      const topPillY = IS_SQUARE ? s(18) : s(26)
+      const topRadius = IS_SQUARE ? s(26) : s(30)
 
       createWidget(widget.FILL_RECT, {
         x: topPillX,
@@ -513,8 +525,8 @@ Page(
 
       // 5. RIGHT SIDE: Mini Compass (top-right safe zone) + Translucent Zoom +/- (mid-right)
       this.state.widgets.compassCanvas = createWidget(widget.CANVAS, {
-        x: SCREEN_W - (IS_SQUARE ? s(56) : s(110)),
-        y: IS_SQUARE ? s(106) : s(114),
+        x: SCREEN_W - (IS_SQUARE ? s(58) : s(110)),
+        y: IS_SQUARE ? topPillY + topPillH + s(10) : s(114),
         w: s(44),
         h: s(44)
       })
@@ -584,11 +596,11 @@ Page(
       })
 
       // 6. BOTTOM FLOATING TRANSLUCENT GLASS PILL (Unified Telemetry + Optional Elevation Graph)
-      const botPillW = IS_SQUARE ? SCREEN_W - s(24) : s(262)
+      const botPillW = IS_SQUARE ? SCREEN_W - s(44) : s(262)
       const botPillH = s(68)
       const botPillX = Math.round((SCREEN_W - botPillW) / 2)
-      const botPillY = SCREEN_H - botPillH - (IS_SQUARE ? s(10) : s(26))
-      const botRadius = IS_SQUARE ? s(20) : s(28)
+      const botPillY = SCREEN_H - botPillH - (IS_SQUARE ? s(18) : s(26))
+      const botRadius = IS_SQUARE ? s(24) : s(28)
 
       createWidget(widget.FILL_RECT, {
         x: botPillX,
