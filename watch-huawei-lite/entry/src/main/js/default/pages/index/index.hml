@@ -1,23 +1,22 @@
 <stack class="root" style="width: {{ scrW }}; height: {{ scrH }};">
-  <!-- 1. FULL-SCREEN AMOLED MAP IMAGE (bottom layer) -->
+  <!-- 1. FULL-SCREEN AMOLED 2D/3D MAP IMAGE (edge-to-edge Opsi B) -->
   <image class="map-img" src="{{ mapSrc }}" if="{{ hasMap }}" style="width: {{ scrW }}; height: {{ scrH }};"></image>
 
-  <!-- 2. TOP NAVIGATION HEADER (Next turn + distance + yellow progress bar) -->
-  <div class="top-hud" style="left: 0px; top: 0px; width: {{ scrW }}; height: {{ topH }}; padding-left: {{ topPadX }}; padding-right: {{ topPadX }}; padding-top: {{ topPadTop }};">
-    <div class="top-row" style="width: {{ topRowW }}; height: 74px;">
+  <!-- 2. TOP FLOATING GLASS PILL (Next turn + distance + orange progress bar) -->
+  <div class="top-pill" style="left: {{ topPillLeft }}; top: {{ topPillTop }}; width: {{ topPillW }}; height: {{ topPillH }}; border-radius: {{ topRadius }}; border-color: {{ dividerColor }};">
+    <div class="top-row" style="width: {{ topRowW }}; height: 64px;">
       <canvas id="arrowCanvas" ref="arrowCanvas" class="arrow-canvas"></canvas>
-      <div class="top-text-col" style="width: {{ topTextW }}; height: 74px;">
-        <text class="dist-turn" style="width: {{ topTextW }}; height: 40px;">{{ distTurn }}</text>
-        <text class="street-name" style="width: {{ topTextW }}; height: 28px;">{{ streetName }}</text>
+      <div class="top-text-col" style="width: {{ topTextW }}; height: 64px;">
+        <text class="dist-turn" style="width: {{ topTextW }}; height: 34px; color: {{ distColor }};">{{ distTurn }}</text>
+        <text class="street-name" style="width: {{ topTextW }}; height: 24px;">{{ streetName }}</text>
       </div>
     </div>
     <div class="turn-bar-bg" style="width: {{ barMaxW }}; height: 6px;">
       <div class="turn-bar-fill" style="width: {{ turnBarW }}; height: 6px;"></div>
     </div>
   </div>
-  <div class="hud-divider" style="left: 0px; top: {{ topH }}; width: {{ scrW }}; height: 2px; background-color: {{ dividerColor }};"></div>
 
-  <!-- 3a. LEFT TRAIL OVERLAY: Pace + Next Waypoint & Climb -->
+  <!-- 3a. MID-LEFT TRAIL OVERLAY: Pace/Speed + Next Waypoint & Climb -->
   <div class="trail-left" if="{{ showTrailHud }}" style="left: {{ speedLeft }}; top: {{ trailTop }};">
     <text class="pace-text">{{ paceLabel }}</text>
     <text class="wp-name" if="{{ hasWaypoint }}">{{ wpName }}</text>
@@ -30,32 +29,27 @@
     <text class="speed-sign-text" style="color: {{ speedSignText }};">{{ speedLimitText }}</text>
   </div>
 
-  <!-- 4a. RIGHT TRAIL INFO: Compass Lock + Finish/Start distance & Arrival Time -->
-  <div class="trail-right" style="left: {{ trailRightLeft }}; top: {{ trailTop }};">
-    <input type="button" class="compass-btn" value="{{ compassBtnText }}" style="border-color: {{ compassBorderColor }}; color: {{ compassTextColor }};" onclick="toggleCompassLock" />
-    <text class="right-dist" if="{{ showTrailHud }}">{{ totalDistText }}</text>
-    <text class="right-eta" if="{{ showTrailHud }}">{{ arrivalClock }}</text>
-  </div>
+  <!-- 4a. TOP-RIGHT FLOATING COMPASS LOCK BUTTON -->
+  <input type="button" class="compass-btn" value="{{ compassBtnText }}" style="left: {{ compassLeft }}; top: {{ compassTop }}; border-color: {{ compassBorderColor }}; color: {{ compassTextColor }};" onclick="toggleCompassLock" />
 
-  <!-- 4b. FLOATING ZOOM + / - BUTTONS ON RIGHT SIDE -->
+  <!-- 4b. MID-RIGHT FLOATING ZOOM + / - BUTTONS -->
   <div class="zoom-col" style="left: {{ zoomLeft }}; top: {{ zoomTop }};">
     <input type="button" class="zoom-btn" value="+" onclick="zoomIn" />
     <input type="button" class="zoom-btn-minus" value="-" onclick="zoomOut" />
   </div>
 
-  <!-- 5. BOTTOM TELEMETRY FOOTER: Steepness Elevation Graph OR Road Telemetry -->
-  <div class="hud-divider" style="left: 0px; top: {{ botDividerTop }}; width: {{ scrW }}; height: 2px; background-color: {{ dividerColor }};"></div>
-  <div class="bottom-hud" onclick="toggleFooterMode" style="left: 0px; top: {{ botTop }}; width: {{ scrW }}; height: {{ botH }}; padding-left: {{ botPadX }}; padding-right: {{ botPadX }};">
-    <stack class="elev-wrap" if="{{ showElevGraph }}" style="width: {{ botInnerW }}; height: 88px;">
-      <canvas id="elevCanvas" ref="elevCanvas" class="elev-canvas" style="width: {{ botInnerW }}; height: 88px;"></canvas>
-      <text class="elev-label" style="width: {{ botInnerW }}; height: 34px; top: 38px;">{{ elevAheadText }}</text>
+  <!-- 5. BOTTOM FLOATING GLASS PILL (Unified Telemetry / Elevation Profile) -->
+  <div class="bottom-pill" onclick="toggleFooterMode" style="left: {{ botPillLeft }}; top: {{ botPillTop }}; width: {{ botPillW }}; height: {{ botPillH }}; border-radius: {{ botRadius }}; border-color: {{ dividerColor }};">
+    <stack class="elev-wrap" if="{{ showElevGraph }}" style="width: {{ botInnerW }}; height: 56px;">
+      <canvas id="elevCanvas" ref="elevCanvas" class="elev-canvas" style="width: {{ botInnerW }}; height: 56px;"></canvas>
+      <text class="elev-label" style="width: {{ botInnerW }}; height: 28px; top: 14px;">{{ elevAheadText }}</text>
     </stack>
-    <div class="metrics-row" if="{{ showRoadFooter }}" style="width: {{ botInnerW }}; height: 38px;">
-      <text class="metric-eta" style="width: {{ metricW }}; height: 36px;">{{ etaText }}</text>
-      <text class="metric-dist" style="width: {{ metricW }}; height: 36px;">{{ totalDistText }}</text>
-      <text class="metric-speed" style="width: {{ metricW }}; height: 36px; color: {{ speedColor }};">{{ speedText }}</text>
+    <div class="metrics-row" if="{{ showRoadFooter }}" style="width: {{ botInnerW }}; height: 32px;">
+      <text class="metric-eta" style="width: {{ metricW }}; height: 30px;">{{ totalDistText }}</text>
+      <text class="metric-dist" style="width: {{ metricW }}; height: 30px;">{{ arrivalClock }}</text>
+      <text class="metric-speed" style="width: {{ metricW }}; height: 30px; color: {{ speedColor }};">{{ speedText }}</text>
     </div>
-    <text class="status-line" if="{{ showRoadFooter }}" style="width: {{ botInnerW }}; height: 28px;">{{ statusText }}</text>
+    <text class="status-line" if="{{ showRoadFooter }}" style="width: {{ botInnerW }}; height: 22px;">{{ statusText }}</text>
   </div>
 
   <!-- 6. AMOLED AUTO SCREEN-OFF BATTERY SAVER CURTAIN -->

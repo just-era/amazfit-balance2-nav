@@ -3,8 +3,8 @@
     "bundleName": "id.amazfit.navcompanion",
     "vendor": "community",
     "version": {
-      "code": 30000,
-      "name": "3.0.0"
+      "code": 50209,
+      "name": "5.2.9"
     }
   },
   "deviceConfig": {},
