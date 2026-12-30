@@ -302,12 +302,6 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         NavLocalServer.onCompassLockRequested = handleWatchToggleCompass
         NavLocalServer.start()
 
-        HuaweiWearBridge.onZoomRequested = handleWatchZoom
-        HuaweiWearBridge.onToggleCompassRequested = { handleWatchToggleCompass(null) }
-        if (SavedPlacesManager.isHuaweiEnabled(this)) {
-            HuaweiWearBridge.connectAndAuthorize(this)
-        }
-
         setContentView(R.layout.activity_main)
 
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -1276,47 +1270,9 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
                 .show()
         }
 
-        // 2. Huawei Watch (Fit 5 / Fit 3-4 / GT 3-6 / Watch 3-6) Wear Engine section
-        val tvHuaweiTitle = TextView(this).apply {
-            text = "⌚ Huawei Watch (Fit 5 / GT / Watch — Wear Engine)"
-            textSize = 15f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(14), 0, dp(2))
-        }
-        val tvHuaweiStatus = TextView(this).apply {
-            text = "Status: ${HuaweiWearBridge.getLastStatus()}"
-            textSize = 12f
-            alpha = 0.85f
-            setPadding(0, 0, 0, dp(4))
-        }
-        val swHuawei = Switch(this).apply {
-            text = "Aktifkan Peta Full-Screen Huawei Watch"
-            isChecked = SavedPlacesManager.isHuaweiEnabled(this@MainActivity)
-            setPadding(0, dp(4), 0, dp(4))
-            setOnCheckedChangeListener { _, checked ->
-                SavedPlacesManager.setHuaweiEnabled(this@MainActivity, checked)
-                if (checked) {
-                    tvHuaweiStatus.text = "Status: Menghubungkan ke Huawei Health..."
-                    HuaweiWearBridge.connectAndAuthorize(this@MainActivity) { _, msg ->
-                        runOnUiThread {
-                            tvHuaweiStatus.text = "Status: $msg"
-                            refreshStatusLabels()
-                        }
-                    }
-                } else {
-                    HuaweiWearBridge.release()
-                    tvHuaweiStatus.text = "Status: Nonaktif"
-                    refreshStatusLabels()
-                }
-            }
-        }
-        val btnHuaweiConfig = Button(this).apply {
-            text = "🔧 Atur Package / Fingerprint & Hubungkan Huawei"
-        }
-
-        // 3. Universal / Legacy Watch turn notifications toggle
+        // 2. Universal / Legacy Watch turn notifications toggle
         val swGtr1 = Switch(this).apply {
-            text = "🔔 Notifikasi Universal (Redmi Watch / Mi Band / GTR 1)"
+            text = "🔔 Notifikasi Universal (GTR 1 / Redmi / Gadgetbridge)"
             isChecked = SavedPlacesManager.isGtr1NotifEnabled(this@MainActivity)
             setPadding(0, dp(14), 0, dp(4))
             setOnCheckedChangeListener { _, checked ->
@@ -1324,23 +1280,23 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
                 if (checked) {
                     Toast.makeText(
                         this@MainActivity,
-                        "Aktif! Izinkan 'Amazfit Nav' di Mi Fitness / Zepp / Huawei Health → Notifikasi Aplikasi",
+                        "Aktif! Izinkan 'Amazfit Nav' di Zepp / Mi Fitness / Gadgetbridge → Notifikasi Aplikasi",
                         Toast.LENGTH_LONG
                     ).show()
                 }
             }
         }
         val tvGtr1Hint = TextView(this).apply {
-            text = "Mengirim kartu notifikasi belokan + ETA + sisa jarak + elevasi & waypoint ke Redmi Watch 3 Active, Mi Band, Amazfit GTR 1/2, Garmin, dll."
+            text = "Mengirim kartu notifikasi belokan + ETA + sisa jarak + elevasi & waypoint ke Amazfit GTR 1/2, Redmi Watch, Mi Band, Garmin, Gadgetbridge, dll."
             textSize = 12f
             alpha = 0.78f
             setPadding(0, 0, 0, dp(14))
         }
 
-        // 4. Offline Maps cache section
+        // 3. Offline Maps cache section
         val (tileCount, sizeMb) = NavMapRenderer.getOfflineCacheStats()
         val tvOfflineTitle = TextView(this).apply {
-            text = "📥 Peta Offline (HP, Amazfit & Huawei)"
+            text = "📥 Peta Offline (HP & Amazfit)"
             textSize = 15f
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
@@ -1358,10 +1314,6 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
 
         container.addView(tvSpeedTitle)
         container.addView(btnSpeedMode)
-        container.addView(tvHuaweiTitle)
-        container.addView(tvHuaweiStatus)
-        container.addView(swHuawei)
-        container.addView(btnHuaweiConfig)
         container.addView(swGtr1)
         container.addView(tvGtr1Hint)
         container.addView(tvOfflineTitle)
@@ -1371,18 +1323,10 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
 
         val scroll = ScrollView(this).apply { addView(container) }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("⚙️ Pengaturan & Peta Offline (v3.0)")
+            .setTitle("⚙️ Pengaturan & Peta Offline")
             .setView(scroll)
             .setPositiveButton("Tutup", null)
             .create()
-
-        btnHuaweiConfig.setOnClickListener {
-            showHuaweiConfigDialog {
-                tvHuaweiStatus.text = "Status: ${HuaweiWearBridge.getLastStatus()}"
-                swHuawei.isChecked = SavedPlacesManager.isHuaweiEnabled(this)
-                refreshStatusLabels()
-            }
-        }
 
         btnDownloadArea.setOnClickListener {
             dialog.dismiss()
@@ -1400,55 +1344,6 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         }
 
         dialog.show()
-    }
-
-    private fun showHuaweiConfigDialog(onUpdated: () -> Unit) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(14), dp(20), dp(8))
-        }
-        val tvPkg = TextView(this).apply { text = "Bundle / Package Name App Jam Huawei:" }
-        val etPkg = EditText(this).apply {
-            setText(SavedPlacesManager.getHuaweiWatchPkg(this@MainActivity))
-            hint = "id.amazfit.navcompanion"
-            setSingleLine(true)
-        }
-        val tvFp = TextView(this).apply {
-            text = "Fingerprint (Lite Wearable) atau App ID (HarmonyOS 5+):"
-            setPadding(0, dp(10), 0, 0)
-        }
-        val etFp = EditText(this).apply {
-            setText(SavedPlacesManager.getHuaweiWatchFingerprint(this@MainActivity))
-            hint = "Tempel fingerprint / App ID dari AppGallery Connect"
-        }
-        val tvNote = TextView(this).apply {
-            text = "Pastikan Huawei Health terhubung ke jam (Fit 5 / GT / Watch) dan aplikasi jam sudah terpasang dari DevEco Studio."
-            textSize = 12f
-            alpha = 0.78f
-            setPadding(0, dp(8), 0, 0)
-        }
-        box.addView(tvPkg)
-        box.addView(etPkg)
-        box.addView(tvFp)
-        box.addView(etFp)
-        box.addView(tvNote)
-
-        AlertDialog.Builder(this)
-            .setTitle("⌚ Konfigurasi Huawei Watch")
-            .setView(box)
-            .setPositiveButton("Simpan & Hubungkan") { _, _ ->
-                SavedPlacesManager.setHuaweiWatchPkg(this, etPkg.text.toString())
-                SavedPlacesManager.setHuaweiWatchFingerprint(this, etFp.text.toString())
-                SavedPlacesManager.setHuaweiEnabled(this, true)
-                HuaweiWearBridge.connectAndAuthorize(this) { _, msg ->
-                    runOnUiThread {
-                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                        onUpdated()
-                    }
-                }
-            }
-            .setNegativeButton("Batal", null)
-            .show()
     }
 
     private fun startOfflineDownloadDialog(
@@ -2037,7 +1932,6 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
                 put("routePoints", JSONArray())
             }
             NavLocalServer.updatePayload(json.toString())
-            HuaweiWearBridge.sendNavTelemetry(this, json)
             val idleHdg = if (hasCompassHeading && currentSpeedMs < 1.5f) compassHeadingDeg else currentHeading
             if (!skipMapRender && (forceMapRender || NavLocalServer.getMapSeq() == 0)) {
                 maybeRenderMapImage(currentLocation, idleHdg, null, null, false, force = true)
@@ -2238,7 +2132,6 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
             put("routePoints", miniMapPoints)
         }
         NavLocalServer.updatePayload(json.toString())
-        HuaweiWearBridge.sendNavTelemetry(this, json)
 
         if (!skipMapRender) {
             maybeRenderMapImage(currentLocation, effectiveHeading, route.geometry, route.waypoints, isTrailMode, forceMapRender)
@@ -2273,11 +2166,10 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
                 else " • ↑${elevInfo.climbAheadM}m"
             } else ""
             tvActiveEta.text = "${formatDuration(remainingTime)} (${formatDistance(remainingDist)})$climbTag"
-            val watchLabel = when {
-                NavLocalServer.isWatchConnected() && HuaweiWearBridge.isConnected() -> "⌚ Zepp+Huawei ✓"
-                HuaweiWearBridge.isConnected() -> "⌚ ${HuaweiWearBridge.getDeviceName().take(12)} ✓"
-                NavLocalServer.isWatchConnected() -> "⌚ Amazfit ✓"
-                else -> "⌚ Menunggu"
+            val watchLabel = if (NavLocalServer.isWatchConnected()) {
+                "⌚ Amazfit ✓"
+            } else {
+                "⌚ Menunggu"
             }
             val speedWarn = if (overspeed) "⚠️ " else ""
             val batTag = if (autoScreenOff) " • 🔋" else ""
@@ -2528,7 +2420,6 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
                 )
                 if (png != null && png.isNotEmpty()) {
                     NavLocalServer.updateMapPng(png)
-                    HuaweiWearBridge.sendMapPng(this, png)
                     uiHandler.post {
                         pushPayload(active = isNavigating, forceMapRender = false, skipMapRender = true)
                     }
@@ -2540,11 +2431,10 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
     }
 
     private fun refreshStatusLabels() {
-        val watchBadge = when {
-            NavLocalServer.isWatchConnected() && HuaweiWearBridge.isConnected() -> "⌚ Amazfit + Huawei ✓"
-            HuaweiWearBridge.isConnected() -> "⌚ ${HuaweiWearBridge.getDeviceName()} ✓"
-            NavLocalServer.isWatchConnected() -> "⌚ Amazfit Terhubung ✓"
-            else -> "⌚ Menunggu Jam"
+        val watchBadge = if (NavLocalServer.isWatchConnected()) {
+            "⌚ Amazfit Terhubung ✓"
+        } else {
+            "⌚ Menunggu Jam"
         }
         val gpsBadge = if (hasLocationFix) "GPS Aktif" else "Mencari GPS..."
         val tileErr = NavMapRenderer.getLastFetchError()
@@ -2670,16 +2560,15 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
 
     private fun showGuideDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Panduan Amazfit & Huawei Nav v3.1")
+            .setTitle("Panduan Amazfit Nav v5.2")
             .setMessage(
                 """
                 1. Cari tujuan di kolom atas (saran otomatis), tekan lama titik di peta, atau pakai pintasan 1-tap 🏠 Rumah / 🏢 Kantor / ⭐ Favorit (tekan ☆ saat pratinjau rute untuk menyimpan).
                 2. Pilih kendaraan: Mobil, Motor (otomatis hindari tol), Jalan Kaki, atau Bus, lalu bandingkan rute alternatif. Panduan suara Bahasa Indonesia (🔊/🔇) aktif otomatis.
-                3. Peta Offline Bersama: tekan "📥 Offline" di pratinjau rute, atau buka ⚙️ Pengaturan untuk mengunduh area sekitar (3.5 km). Cache dipakai bersama oleh HP, Amazfit & Huawei Watch!
+                3. Peta Offline Bersama: tekan "📥 Offline" di pratinjau rute, atau buka ⚙️ Pengaturan untuk mengunduh area sekitar (3.5 km). Cache dipakai bersama oleh HP & Amazfit!
                 4. Batas Kecepatan: atur di ⚙️ Pengaturan (Otomatis atau 40–100 km/j). Rambu batas muncul di HP & Jam, otomatis memberi peringatan suara & getar saat ngebut.
                 5. Amazfit (28 Model Zepp OS 3.0+): buka app Amazfit Nav di jam — peta & zoom + / - langsung sinkron otomatis.
-                6. Huawei Watch (Fit 5/4/3, GT 3–6, Watch 3–6): aktifkan di ⚙️ Pengaturan → Huawei Watch (Wear Engine) untuk peta full-screen, atau nyalakan Mode Notifikasi Belokan + izinkan di Huawei Health untuk langsung pakai.
-                7. Mode Universal (Amazfit GTR 1 / GTR 2 / GTS 2e / jam lain): aktifkan Notifikasi Belokan di ⚙️ Pengaturan & izinkan "Amazfit Nav" di Zepp / Huawei Health.
+                6. Mode Universal (Amazfit GTR 1/2, Redmi Watch, Garmin, Gadgetbridge, dll.): aktifkan Notifikasi Universal di ⚙️ Pengaturan & izinkan "Amazfit Nav" di Zepp / Mi Fitness / Gadgetbridge.
                 """.trimIndent()
             )
             .setPositiveButton("Mengerti", null)
@@ -2906,7 +2795,6 @@ class MainActivity : AppCompatActivity(), LocationListener, SensorEventListener,
         if (!isNavigating) {
             NavForegroundService.stop(this)
             NavLocalServer.stop()
-            HuaweiWearBridge.release()
         }
     }
 }

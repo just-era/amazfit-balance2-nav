@@ -596,7 +596,7 @@
                 android:layout_marginTop="2dp"
                 android:textColor="#9FB3C8"
                 android:textSize="12sp"
-                android:text="Siap dikirim ke Amazfit &amp; Huawei Watch" />
+                android:text="Siap dikirim ke Amazfit Watch" />
 
             <TextView
                 android:id="@+id/tvPreviewWeather"

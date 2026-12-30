@@ -195,7 +195,7 @@ object GpxAndElevationManager {
         val safeTitle = escapeXml(title.ifBlank { "Amazfit Nav Route" })
         val sb = StringBuilder(route.geometry.size * 64 + 512)
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        sb.append("<gpx version=\"1.1\" creator=\"Amazfit &amp; Huawei Watch Nav v5.0\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
+        sb.append("<gpx version=\"1.1\" creator=\"Amazfit Watch Nav v5.2\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
         sb.append("  <metadata><name>").append(safeTitle).append("</name></metadata>\n")
 
         for (wp in route.waypoints) {

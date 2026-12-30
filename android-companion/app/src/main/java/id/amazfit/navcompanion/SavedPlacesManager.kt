@@ -38,9 +38,6 @@ object SavedPlacesManager {
     private const val KEY_FAVS = "place_favorites"
     private const val KEY_SPEED_LIMIT = "speed_limit_mode" // -1 = Auto OSM, 0 = Off, >0 = custom km/h
     private const val KEY_GTR1_NOTIF = "gtr1_turn_notifications"
-    private const val KEY_HUAWEI_ENABLED = "huawei_wear_enabled"
-    private const val KEY_HUAWEI_PKG = "huawei_watch_pkg"
-    private const val KEY_HUAWEI_FP = "huawei_watch_fingerprint"
     private const val KEY_AUTO_SCREEN_OFF = "watch_auto_screen_off"
     private const val KEY_NORTH_UP_LOCK = "map_north_up_lock"
 
@@ -112,26 +109,6 @@ object SavedPlacesManager {
 
     fun setGtr1NotifEnabled(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_GTR1_NOTIF, enabled).apply()
-    }
-
-    fun isHuaweiEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_HUAWEI_ENABLED, false)
-
-    fun setHuaweiEnabled(ctx: Context, enabled: Boolean) {
-        prefs(ctx).edit().putBoolean(KEY_HUAWEI_ENABLED, enabled).apply()
-    }
-
-    fun getHuaweiWatchPkg(ctx: Context): String =
-        prefs(ctx).getString(KEY_HUAWEI_PKG, "id.amazfit.navcompanion") ?: "id.amazfit.navcompanion"
-
-    fun setHuaweiWatchPkg(ctx: Context, pkg: String) {
-        prefs(ctx).edit().putString(KEY_HUAWEI_PKG, pkg.trim().ifEmpty { "id.amazfit.navcompanion" }).apply()
-    }
-
-    fun getHuaweiWatchFingerprint(ctx: Context): String =
-        prefs(ctx).getString(KEY_HUAWEI_FP, "") ?: ""
-
-    fun setHuaweiWatchFingerprint(ctx: Context, fp: String) {
-        prefs(ctx).edit().putString(KEY_HUAWEI_FP, fp.trim()).apply()
     }
 
     /** Battery-saver mode: watch dims/turns screen off on straight stretches and wakes on turn alerts. */

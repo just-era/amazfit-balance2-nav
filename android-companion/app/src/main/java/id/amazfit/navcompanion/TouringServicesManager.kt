@@ -335,7 +335,7 @@ object TripRecorder {
             .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         val sb = StringBuilder(snapshot.size * 96 + 512)
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        sb.append("<gpx version=\"1.1\" creator=\"Amazfit &amp; Huawei Watch Nav v5.2.2\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
+        sb.append("<gpx version=\"1.1\" creator=\"Amazfit Watch Nav v5.2\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
         sb.append("  <metadata><name>").append(safeTitle).append("</name></metadata>\n")
         sb.append("  <trk>\n    <name>").append(safeTitle).append("</name>\n    <trkseg>\n")
         for (p in snapshot) {

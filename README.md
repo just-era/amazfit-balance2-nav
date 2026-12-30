@@ -1,31 +1,29 @@
 <div align="center">
-  <img src="watch-zepp/assets/balance-2/icon.png" alt="Amazfit & Huawei Nav Logo" width="120" />
-  <h1>Amazfit &amp; Huawei Watch Nav (v5.0)</h1>
-  <p><strong>Aplikasi Navigasi All-in-One: Touring Motor Multi-Stop, Bersepeda ClimbPro, Hiking GPX, POI SPBU/Masjid, Cuaca Tujuan, Kompas Lock, Off-Route Alert &amp; Auto Screen-Off — 100% Gratis (Rp 0) untuk Semua Amazfit Zepp OS 3.0+ &amp; Huawei Watch</strong></p>
+  <img src="watch-zepp/assets/balance-2/icon.png" alt="Amazfit Nav Logo" width="120" />
+  <h1>Amazfit Watch Nav (v5.2)</h1>
+  <p><strong>Aplikasi Navigasi All-in-One: Touring Motor Multi-Stop, Bersepeda ClimbPro, Hiking GPX, POI SPBU/Masjid, Cuaca Tujuan, Kompas Lock, Off-Route Alert &amp; Auto Screen-Off — 100% Gratis (Rp 0) untuk Semua Amazfit Zepp OS 3.0+</strong></p>
 
   <p>
     <a href="https://github.com/just-era/amazfit-balance2-nav/raw/builds/dist/amazfit-balance2-nav.apk">
-      <img src="https://img.shields.io/badge/Download-APK%20v5.0-00E676?style=for-the-badge&logo=android&logoColor=0B0F14" alt="Download APK v5.0" />
+      <img src="https://img.shields.io/badge/Download-APK%20v5.2-00E676?style=for-the-badge&logo=android&logoColor=0B0F14" alt="Download APK v5.2" />
     </a>
     <img src="https://img.shields.io/badge/Biaya-100%25%20Gratis%20(No%20API%20Key)-00E5FF?style=for-the-badge" alt="100% Free" />
     <img src="https://img.shields.io/badge/Amazfit-28%20Model%20Zepp%20OS%203.0%2B-1A73E8?style=for-the-badge" alt="Zepp OS 3.0+" />
-    <img src="https://img.shields.io/badge/Huawei%20Watch-Fit%205%20%7C%20GT%203--6%20%7C%20Watch%203--6-CF0A2C?style=for-the-badge" alt="Huawei Watch" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-MIT-FFC107?style=for-the-badge" alt="MIT License" />
     </a>
   </p>
 
-  <img src="docs/images/v5-touring-cycling-showcase.jpg" alt="Amazfit & Huawei Watch Nav v5.0" width="100%" />
+  <img src="docs/images/v5-touring-cycling-showcase.jpg" alt="Amazfit Watch Nav v5.2" width="100%" />
 </div>
 
 ---
 
 ## Ringkasan
 
-**Amazfit & Huawei Watch Nav (v5.0)** adalah ekosistem navigasi *open-source* 100% gratis tanpa langganan dan tanpa API key berbayar (alternatif gratis G Navigation, Garmin Edge/Fenix ClimbPro & Kurviger). Satu aplikasi Android Companion menggerakkan:
+**Amazfit Watch Nav (v5.2)** adalah ekosistem navigasi *open-source* 100% gratis tanpa langganan dan tanpa API key berbayar (alternatif gratis G Navigation, Garmin Edge/Fenix ClimbPro & Kurviger). Satu aplikasi Android Companion menggerakkan:
 - **Semua 28 jam Amazfit Zepp OS 3.0+** (Balance, Balance 2/3, T-Rex 3/Pro/Ultra, Cheetah, Active, GTR 4, GTS 4, Falcon, Bip 5/6/Max).
-- **Semua jam Huawei Watch** (**Watch Fit 5 / Fit 4 / Fit 3**, **Watch GT 3–6**, **Ultimate**, **D2**, serta **Watch 3–6 HarmonyOS NEXT**) via **Huawei Wear Engine SDK**.
-- **Mode Notifikasi Universal** untuk jam lama / lintas merek (**Amazfit GTR 1/2, GTS 2e**, Xiaomi, Garmin, dll.).
+- **Mode Notifikasi Universal** untuk jam lama / lintas merek (**Amazfit GTR 1/2, GTS 2e**, Xiaomi, Garmin, **Gadgetbridge**, dll.).
 
 <p align="center">
   <img src="docs/images/v4-hiking-trail.jpg" alt="Hiking & Trail HUD" width="32%" />
@@ -35,16 +33,16 @@
 
 ---
 
-## Fitur Utama (v5.0 — All-in-One Touring, Cycling & Trail Pro)
+## Fitur Utama (v5.2 — All-in-One Touring, Cycling & Trail Pro)
 
 | Kategori | Fitur |
 | :--- | :--- |
-| **🚴 Mode Bersepeda / Gowes (Baru v5.0)** | Engine routing **Valhalla `bicycle`** khusus jalur tenang/sepeda + HUD jam dengan **Kecepatan (`km/j`) + Detak Jantung Live (`♥ bpm`) + Grafik Tanjakan *ClimbPro*** berwarna. |
-| **🏍️ Touring Motor Multi-Stop + Ekspor `.gpx` (Baru v5.0)** | Tambah banyak titik singgah (**`➕ Singgah`**) langsung di peta HP (bebas tol otomatis), **simpan & ekspor rute ke `.gpx`** (`💾 Ekspor GPX`) untuk dibagikan ke grup touring, serta pilih mode saat import `.gpx` (**Motor / Sepeda / Hiking**). |
-| **⛽ Cari POI Sekitar Rute (Baru v5.0)** | Pencarian 1-tap via **Overpass OSM (gratis)** untuk **⛽ SPBU**, **🕌 Masjid**, **☕ Rest Area/Kafe**, **🔧 Bengkel**, dan **🏥 Klinik/RS** terdekat — bisa langsung dijadikan tujuan atau titik singgah. |
-| **🌦️ Cuaca & Peluang Hujan Tujuan (Baru v5.0)** | Pratinjau rute otomatis menampilkan **suhu, kondisi cuaca, peluang hujan (%), dan angin** di titik tujuan/puncak via **Open-Meteo (gratis)**. |
-| **📊 Rekam Jejak & Ekspor GPX Strava (Baru v5.0)** | Tombol **`⏺️ Rekam`** merekam jarak, durasi, kecepatan maks, dan total tanjakan (`↑ m`) lalu diekspor ke **`.gpx` siap upload ke Strava**. |
-| **⚠️ Peringatan Keluar Jalur GPX Offline (Baru v5.0)** | Saat melenceng `> 55 m` dari jalur `.gpx` offline, jam otomatis **bangun dari Auto Screen-Off + getar 2× + banner merah `"Keluar Jalur"`** + peringatan suara HP. |
+| **🚴 Mode Bersepeda / Gowes** | Engine routing **Valhalla `bicycle`** khusus jalur tenang/sepeda + HUD jam dengan **Kecepatan (`km/j`) + Detak Jantung Live (`♥ bpm`) + Grafik Tanjakan *ClimbPro*** berwarna. |
+| **🏍️ Touring Motor Multi-Stop + Ekspor `.gpx`** | Tambah banyak titik singgah (**`➕ Singgah`**) langsung di peta HP (bebas tol otomatis), **simpan & ekspor rute ke `.gpx`** (`💾 Ekspor GPX`) untuk dibagikan ke grup touring, serta pilih mode saat import `.gpx` (**Motor / Sepeda / Hiking**). |
+| **⛽ Cari POI Sekitar Rute** | Pencarian 1-tap via **Overpass OSM (gratis)** untuk **⛽ SPBU**, **🕌 Masjid**, **☕ Rest Area/Kafe**, **🔧 Bengkel**, dan **🏥 Klinik/RS** terdekat — bisa langsung dijadikan tujuan atau titik singgah. |
+| **🌦️ Cuaca & Peluang Hujan Tujuan** | Pratinjau rute otomatis menampilkan **suhu, kondisi cuaca, peluang hujan (%), dan angin** di titik tujuan/puncak via **Open-Meteo (gratis)**. |
+| **📊 Rekam Jejak & Ekspor GPX Strava** | Tombol **`⏺️ Rekam`** merekam jarak, durasi, kecepatan maks, dan total tanjakan (`↑ m`) lalu diekspor ke **`.gpx` siap upload ke Strava**. |
+| **⚠️ Peringatan Keluar Jalur GPX Offline** | Saat melenceng `> 55 m` dari jalur `.gpx` offline, jam otomatis **bangun dari Auto Screen-Off + getar 2× + banner merah `"Keluar Jalur"`** + peringatan suara HP. |
 | **🧭 Kompas Magnetometer & 1-Tap North-Up Lock** | Sensor magnetometer HP menjaga arah peta akurat meski berhenti di persimpangan; ketuk ikon kompas di jam/HP untuk toggle **`Heading-Up` ↔ `🔒 North-Up Lock`**. |
 | **⛰️ Hiking, Trail, Elevasi & Auto Heading Back** | Grafik elevasi berwarna kemiringan (**Hijau–Kuning–Oranye–Merah**), *next waypoint* (`Summit • ↑ 287 m`), dan deteksi balik arah otomatis (**`Heading back`** → `Start`). |
 | **🔋 Auto Screen Off + Wake-on-Turn** | Hemat baterai AMOLED maksimal: layar jam redup/mati saat lurus dan **otomatis menyala + bergetar** saat mendekati belokan (`≤ 120 m`), waypoint, keluar jalur, atau overspeed. |
@@ -55,13 +53,12 @@
 
 ```mermaid
 flowchart LR
-    OSM["OpenStreetMap / Valhalla / Photon (Gratis, Tanpa API Key)"] --> Android["Android Companion App v3.0 (Kotlin + osmdroid)"]
+    OSM["OpenStreetMap / Valhalla / Photon (Gratis, Tanpa API Key)"] --> Android["Android Companion App v5.2 (Kotlin + osmdroid)"]
     Android <--> Cache[("Shared Offline Tile Cache (filesDir/offline_tiles)")]
     Android --> Server["Local HTTP Server (127.0.0.1:8765)<br/>/nav • /map.png • /tile/{z}/{x}/{y}.png"]
     Server <--> Side["Zepp App Side Service (@zeppos/zml 0.0.43)"]
     Side <-->|BLE + File Transfer| Amazfit["28 Model Amazfit (Zepp OS 3.0+)"]
-    Android <-->|Huawei Wear Engine P2P + PNG File| Huawei["Huawei Watch Fit 5/4/3 • GT 3-6 • Watch 3-6"]
-    Android -.->|Opsional: Notifikasi Belokan| Legacy["GTR 1 / GTS 2e / Jam Universal"]
+    Android -.->|Opsional: Notifikasi Belokan| Legacy["GTR 1 / GTS 2e / Gadgetbridge / Jam Universal"]
 ```
 
 ---
@@ -70,23 +67,18 @@ flowchart LR
 
 ```text
 amazfit-balance2-nav/
-├── android-companion/         # Aplikasi Android v3.0 (Kotlin, osmdroid, Valhalla/OSRM, TTS, HTTP server + Huawei Wear Engine)
+├── android-companion/         # Aplikasi Android v5.2 (Kotlin, osmdroid, Valhalla/OSRM, TTS, HTTP server)
 │   └── app/src/main/java/id/amazfit/navcompanion/
-│       ├── MainActivity.kt          # UI utama, pencarian, rute, favorit, offline, speed limit, Huawei & GTR 1 config
-│       ├── HuaweiWearBridge.kt      # Bridge P2P & file transfer peta PNG ke semua jam Huawei via HMS Wear Engine
+│       ├── MainActivity.kt          # UI utama, pencarian, rute, favorit, offline, speed limit & notifikasi universal
 │       ├── OsmRouter.kt             # Autocomplete Photon/Nominatim & routing Valhalla/OSRM multi-kendaraan
-│       ├── NavMapRenderer.kt        # Renderer peta 360x360 jam + cache tile offline bersama + dark filter
+│       ├── NavMapRenderer.kt        # Renderer peta 360x360 jam + cache tile offline bersama + 3D/dark mode
 │       ├── NavLocalServer.kt        # Server HTTP lokal 127.0.0.1:8765 (/nav, /map.png, /tile)
-│       ├── SavedPlacesManager.kt    # Penyimpanan lokal Rumah, Kantor, Favorit, Pengaturan & Konfigurasi Huawei
+│       ├── SavedPlacesManager.kt    # Penyimpanan lokal Rumah, Kantor, Favorit & Pengaturan
 │       └── NavForegroundService.kt  # Foreground Service agar GPS & server tetap aktif saat layar HP mati
 ├── watch-zepp/                # Mini Program Zepp OS 3.0+ (auto-scaling untuk 28 model Amazfit)
 │   ├── app.json                     # Konfigurasi 28 target Amazfit (bulat & kotak)
-│   ├── page/index.js                # Layar navigasi full-screen, HUD adaptif, rambu kecepatan, zoom, getar
+│   ├── page/index.js                # Layar navigasi full-screen, HUD Opsi B Floating Pills, rambu kecepatan, zoom, getar
 │   └── app-side/index.js            # Side Service: polling /nav & transfer gambar peta PNG via BLE
-├── watch-huawei-lite/         # DevEco Studio Lite Wearable JS (Watch Fit 5/4/3 408×480 & GT 3-6/Ultimate/D2 466×466)
-├── watch-huawei-arkts/        # DevEco Studio HarmonyOS 5+ ArkTS Stage Model (Watch 3/4/5/6 + Digital Crown zoom)
-├── docs/
-│   └── HUAWEI_SETUP.md              # Panduan lengkap AppGallery Connect, Wear Engine & DevEco Studio (Bahasa Indonesia)
 └── .github/workflows/
     ├── build-apk.yml                # GitHub Actions CI: build APK otomatis ke branch builds
     └── build-watch.yml              # GitHub Actions CI: build 28 .zpk + QR otomatis ke branch watch-builds
@@ -99,10 +91,10 @@ amazfit-balance2-nav/
 ### 1. Install Aplikasi Android di HP
 Cara paling cepat (tanpa Android Studio):
 1. Unduh file APK terbaru:
-   👉 **[Download amazfit-balance2-nav.apk (v3.0)](https://github.com/just-era/amazfit-balance2-nav/raw/builds/dist/amazfit-balance2-nav.apk)**
+   👉 **[Download amazfit-balance2-nav.apk (v5.2)](https://github.com/just-era/amazfit-balance2-nav/raw/builds/dist/amazfit-balance2-nav.apk)**
 2. Install APK di HP Android Anda (izinkan *Install from unknown sources* jika diminta).
 3. Buka **Amazfit Nav** dan berikan izin **Lokasi (GPS)** serta **Notifikasi**.
-4. *(Disarankan)* Matikan **Battery Optimization** untuk **Zepp** (atau **Huawei Health**) dan **Amazfit Nav** agar navigasi tidak berhenti saat layar HP dikunci.
+4. *(Disarankan)* Matikan **Battery Optimization** untuk **Zepp** dan **Amazfit Nav** agar navigasi tidak berhenti saat layar HP dikunci.
 
 *(Atau jika ingin build sendiri dari source: buka folder `android-companion/` di Android Studio lalu klik **Run ▶**.)*
 
@@ -188,34 +180,19 @@ Di HP Anda:
 
 ---
 
-### 3. Install Aplikasi Jam (Semua Seri Huawei Watch — v3.0)
-
-Satu ekosistem Android Companion v3.0 juga mendukung **semua Huawei Watch** dengan 2 pilihan mode:
-
-| Seri Huawei Watch | Proyek Watch di Repo | Mode Full-Screen Peta | Mode Notifikasi Instan |
-| :--- | :--- | :---: | :---: |
-| **Watch Fit 5 / Fit 5 Pro / Fit 4 / Fit 3** (`408×480` Kotak) | [`watch-huawei-lite/`](watch-huawei-lite/) | ✅ Wear Engine P2P + PNG | ✅ Langsung Jalan |
-| **Watch GT 3 / GT 4 / GT 5 / GT 6 / Ultimate / D2** (`466×466` Bulat) | [`watch-huawei-lite/`](watch-huawei-lite/) | ✅ Wear Engine P2P + PNG | ✅ Langsung Jalan |
-| **Watch 3 / Watch 4 / Watch 5 / Watch 6 (HarmonyOS 5+ NEXT)** | [`watch-huawei-arkts/`](watch-huawei-arkts/) *(+ Digital Crown zoom)* | ✅ `@kit.WearEngine` | ✅ Langsung Jalan |
-
-👉 **Baca panduan lengkap langkah demi langkah (AppGallery Connect, Wear Engine, DevEco Studio & AppGallery Watch):**
-**[docs/HUAWEI_SETUP.md](docs/HUAWEI_SETUP.md)**
-
----
-
-### 4. Mulai Navigasi (Amazfit & Huawei Watch)
+### 3. Mulai Navigasi (Amazfit Watch)
 1. Buka **Amazfit Nav** di HP Android, cari tujuan (atau pilih **🏠 Rumah / 🏢 Kantor / ⭐ Favorit** / tekan lama peta).
 2. Pilih jenis kendaraan (**🚗 Mobil**, **🏍️ Motor**, **🚶 Jalan**, atau **🚌 Bus**).
 3. *(Opsional)* Tekan **`📥 Offline`** jika ingin menyimpan peta sepanjang rute untuk area tanpa sinyal.
-4. Tekan **`▶ Mulai`**, lalu buka **Amazfit Nav** di jam **Amazfit** atau **Huawei Watch** Anda. Peta, panah belokan, rambu batas kecepatan, ETA, jarak, dan kecepatan akan langsung tampil *real-time*!
+4. Tekan **`▶ Mulai`**, lalu buka **Amazfit Nav** di jam **Amazfit** Anda. Peta, panah belokan, rambu batas kecepatan, ETA, jarak, dan kecepatan akan langsung tampil *real-time*!
 
 ---
 
-### 5. (Opsional) Mode Notifikasi Universal (GTR 1 / GTS 2e / Jam Lama / Lintas Merek)
-Untuk jam yang tidak mendukung sideload aplikasi peta (seperti **Amazfit GTR 1 / GTR 2 / GTS 2e**, Xiaomi, Garmin) atau jika ingin langsung mencoba di **Huawei Watch** tanpa DevEco Studio:
+### 4. (Opsional) Mode Notifikasi Universal (GTR 1 / GTS 2e / Gadgetbridge / Lintas Merek)
+Untuk jam yang tidak mendukung sideload aplikasi peta (seperti **Amazfit GTR 1 / GTR 2 / GTS 2e**, Xiaomi, Garmin, atau lewat **Gadgetbridge**):
 1. Di aplikasi Android **Amazfit Nav**, tekan ikon **`⚙️`**.
-2. Aktifkan **Notifikasi Belokan (Amazfit GTR 1 / Jam Lama)**.
-3. Di aplikasi pendamping jam (**Zepp App** / **Huawei Health** / **Mi Fitness**): aktifkan izin penerusan notifikasi untuk aplikasi **Amazfit Nav**.
+2. Aktifkan **Notifikasi Universal (GTR 1 / Redmi / Gadgetbridge)**.
+3. Di aplikasi pendamping jam (**Zepp App** / **Mi Fitness** / **Gadgetbridge**): aktifkan izin penerusan notifikasi untuk aplikasi **Amazfit Nav**.
 
 ---
 
@@ -227,7 +204,6 @@ Seluruh data peta, pencarian, dan rute menggunakan layanan terbuka tanpa biaya:
 - **[Photon](https://photon.komoot.io/)** & **[Nominatim](https://nominatim.org/)** — Pencarian alamat & autocomplete
 - **[osmdroid](https://github.com/osmdroid/osmdroid)** — Komponen peta native Android
 - **[Zepp OS & ZML](https://docs.zepp.com/)** — SDK & komunikasi BLE Side Service (Amazfit)
-- **[Huawei Wear Engine & HarmonyOS SDK](https://developer.huawei.com/consumer/en/hms/huawei-wearengine/)** — P2P & Transfer File ke semua seri Huawei Watch
 
 ---
 
