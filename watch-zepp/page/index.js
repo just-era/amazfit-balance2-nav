@@ -11,6 +11,7 @@ import {
 } from '@zos/display'
 import { Vibrator, HeartRate } from '@zos/sensor'
 
+const APP_VER = 'v5.2.11'
 let SCREEN_W = 480
 let SCREEN_H = 480
 let IS_SQUARE = false
@@ -623,12 +624,14 @@ Page(
         const elevH = botPillH - s(12)
         this.state.elevW = elevW
         this.state.elevH = elevH
-        this.state.widgets.elevCanvas = createWidget(widget.CANVAS, {
-          x: botPillX + elevPad,
-          y: botPillY + s(6),
-          w: elevW,
-          h: elevH
-        })
+        try {
+          this.state.widgets.elevCanvas = createWidget(widget.CANVAS, {
+            x: botPillX + elevPad,
+            y: botPillY + s(6),
+            w: elevW,
+            h: elevH
+          })
+        } catch (eElev) {}
 
         // 3 crisp telemetry columns inside bottom pill (shared cleanly between Road & Trail/Elev!)
         const colPad = s(14)
@@ -680,7 +683,7 @@ Page(
           text_size: s(15),
           align_h: align.CENTER_H,
           align_v: align.CENTER_V,
-          text: 'Menghubungkan...'
+          text: APP_VER + ' • Menghubungkan...'
         })
 
         // Tap bottom pill to toggle Elevation Graph vs Road Telemetry

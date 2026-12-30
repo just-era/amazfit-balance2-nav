@@ -92,6 +92,10 @@ jobs:
                       zout.writestr(item, data)
               return out_buf.getvalue()
 
+          ver_code = app_cfg.get("app", {}).get("version", {}).get("code", 1)
+          ver_dir = f"v{ver_code}"
+          os.makedirs(f"out-watch/dist/{ver_dir}", exist_ok=True)
+
           extracted = {}
           with zipfile.ZipFile(zab_path, "r") as zf:
               print("ZAB entry count:", len(zf.namelist()))
@@ -124,16 +128,19 @@ jobs:
                   preview_zpk_bytes = convert_zpk_to_preview(zpk_bytes)
                   for target in sorted(matched_targets):
                       out_zpk = f"out-watch/dist/amazfit-nav-{target}.zpk"
+                      ver_zpk = f"out-watch/dist/{ver_dir}/amazfit-nav-{target}.zpk"
                       with open(out_zpk, "wb") as f:
                           f.write(preview_zpk_bytes)
-                      extracted[target] = out_zpk
-                      print(f"Extracted preview {target} -> {out_zpk} ({len(preview_zpk_bytes)} bytes)")
+                      with open(ver_zpk, "wb") as f:
+                          f.write(preview_zpk_bytes)
+                      extracted[target] = ver_zpk
+                      print(f"Extracted preview {target} -> {ver_zpk} ({len(preview_zpk_bytes)} bytes)")
 
           missing = [t for t in all_targets if t not in extracted]
           print(f"Total targets: {len(all_targets)}, Extracted: {len(extracted)}, Missing: {missing}")
           assert not missing, f"Missing targets: {missing}"
 
-          base_raw = "raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist"
+          base_raw = f"raw.githubusercontent.com/just-era/amazfit-balance2-nav/watch-builds/dist/{ver_dir}"
           for target in sorted(extracted.keys()):
               url = f"zpkd1://{base_raw}/amazfit-nav-{target}.zpk"
               qr = qrcode.QRCode(
@@ -147,7 +154,7 @@ jobs:
               img = qr.make_image(fill_color="black", back_color="white")
               qr_path = f"out-watch/dist/qr-{target}.png"
               img.save(qr_path)
-          print(f"Generated {len(extracted)} QR codes cleanly!")
+          print(f"Generated {len(extracted)} cache-busted ({ver_dir}) QR codes cleanly!")
           PY
 
       - name: Push watch packages & QRs to watch-builds branch
