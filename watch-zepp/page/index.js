@@ -214,6 +214,11 @@ Page(
   BasePage({
     state: {
       pollTimer: null,
+      inFlight: false,
+      pollQueued: false,
+      fileReceiving: false,
+      fileReceiveStartMs: 0,
+      consecutiveErrors: 0,
       keepAwakeTicks: 0,
       destroyed: false,
       vibrator: null,
@@ -241,6 +246,11 @@ Page(
 
     onInit() {
       this.state.destroyed = false
+      this.state.inFlight = false
+      this.state.pollQueued = false
+      this.state.fileReceiving = false
+      this.state.fileReceiveStartMs = 0
+      this.state.consecutiveErrors = 0
       this.state.lastWakeActionMs = Date.now()
       if (IS_SQUARE) {
         try {
@@ -401,7 +411,7 @@ Page(
         w: textW,
         h: s(24),
         color: 0xcbd5e1,
-        text_size: s(18),
+        text_size: s(17),
         align_h: align.LEFT,
         align_v: align.CENTER_V,
         text: 'Buka app Android'
@@ -725,16 +735,24 @@ Page(
 
     onReceivedFile(file) {
       if (!file) return
+      this.state.fileReceiving = true
+      this.state.fileReceiveStartMs = Date.now()
       file.on('change', (event) => {
         if (this.state.destroyed) return
         const readyState = event && event.data ? event.data.readyState : ''
-        if (readyState === 'transferred' && file.filePath) {
+        if (readyState === 'transferring') {
+          this.state.fileReceiving = true
+          this.state.fileReceiveStartMs = Date.now()
+        } else if (readyState === 'transferred' && file.filePath) {
+          this.state.fileReceiving = false
           const params = file.params || {}
           if (params.type === 'map') {
             const newSeq = parseInt(params.seq || '0', 10) || this.state.mapSeq + 1
             this.state.mapSeq = newSeq
             this.showMapImage(file.filePath)
           }
+        } else if (readyState === 'error' || readyState === 'canceled') {
+          this.state.fileReceiving = false
         }
       })
     },
@@ -772,6 +790,10 @@ Page(
 
     scheduleNextPoll(delayMs) {
       if (this.state.destroyed) return
+      if (this.state.inFlight) {
+        this.state.pollQueued = true
+        return
+      }
       if (this.state.pollTimer) {
         clearTimeout(this.state.pollTimer)
       }
@@ -781,7 +803,16 @@ Page(
     },
 
     fetchNav() {
-      if (this.state.destroyed) return
+      if (this.state.destroyed || this.state.inFlight) return
+      if (this.state.fileReceiving) {
+        if (Date.now() - this.state.fileReceiveStartMs < 4000) {
+          this.scheduleNextPoll(600)
+          return
+        }
+        this.state.fileReceiving = false
+      }
+      this.state.inFlight = true
+      this.state.pollQueued = false
       const reqPayload = {
         method: 'GET_NAV',
         mapSeq: this.state.mapSeq,
@@ -791,10 +822,12 @@ Page(
         reqPayload.northUp = this.state.pendingNorthUp
         this.state.pendingNorthUp = -1
       }
-      this.request(reqPayload, { timeout: 5000 })
+      this.request(reqPayload, { timeout: 8000 })
         .then((res) => {
+          this.state.inFlight = false
           if (this.state.destroyed) return
           if (res && res.ok && res.data) {
+            this.state.consecutiveErrors = 0
             try {
               this.updateUI(res.data)
             } catch (e) {}
@@ -802,23 +835,37 @@ Page(
             const msg = res && res.error ? res.error : 'Server HP mati'
             safeSet(this.state.widgets.status, prop.TEXT, msg)
           }
-          const nextDelay = this.state.isScreenSleeping ? 2000 : 1000
+          const nextDelay = this.state.pollQueued
+            ? 150
+            : this.state.isScreenSleeping
+              ? 2200
+              : 1200
           this.scheduleNextPoll(nextDelay)
         })
         .catch((err) => {
+          this.state.inFlight = false
           if (this.state.destroyed) return
+          this.state.consecutiveErrors++
           const errStr =
             err && err.message
-              ? err.message
+              ? String(err.message)
               : typeof err === 'string'
                 ? err
                 : 'BLE timeout'
-          safeSet(
-            this.state.widgets.status,
-            prop.TEXT,
-            'Err: ' + String(errStr).slice(0, 24)
-          )
-          this.scheduleNextPoll(1500)
+          const lower = errStr.toLowerCase()
+          const isShakeOrTimeout = lower.indexOf('shake') >= 0 || lower.indexOf('timeout') >= 0
+          let statusTxt = 'Err: ' + errStr.slice(0, 22)
+          if (isShakeOrTimeout) {
+            statusTxt =
+              this.state.consecutiveErrors <= 1
+                ? 'Menyambung...'
+                : 'Buka Zepp App di HP'
+          }
+          safeSet(this.state.widgets.status, prop.TEXT, statusTxt)
+          const backoff = this.state.pollQueued
+            ? 300
+            : Math.min(4000, 1500 + (this.state.consecutiveErrors - 1) * 800)
+          this.scheduleNextPoll(backoff)
         })
     },
 
@@ -849,7 +896,7 @@ Page(
         safeSet(w.distTurn, prop.TEXT, 'Siap')
         safeSet(w.topDivider, prop.COLOR, 0x38506e)
         safeSet(w.bottomDivider, prop.COLOR, 0x38506e)
-        safeSet(w.street, prop.TEXT, 'Pilih tujuan / GPX di HP')
+        safeSet(w.street, prop.TEXT, 'Pilih tujuan di HP')
         safeSet(w.turnBarFill, prop.W, s(8))
         safeSet(w.hrPaceText, prop.TEXT, '')
         safeSet(w.wpName, prop.TEXT, '')
@@ -926,11 +973,11 @@ Page(
           prop.TEXT,
           isHeadingBackBanner ? 'Balik Start' : formatDistance(nav.distanceToTurn)
         )
-        safeSet(
-          w.street,
-          prop.TEXT,
-          isHeadingBackBanner ? 'Kembali ke Start' : (nav.nextStreet || nav.streetName || 'Ikuti rute')
-        )
+        const rawStreet = isHeadingBackBanner
+          ? 'Kembali ke Start'
+          : (nav.nextStreet || nav.streetName || 'Ikuti rute')
+        const fitStreet = rawStreet.length > 20 ? rawStreet.slice(0, 19) + '...' : rawStreet
+        safeSet(w.street, prop.TEXT, fitStreet)
       }
 
       // Orange turn progress bar

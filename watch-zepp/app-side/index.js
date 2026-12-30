@@ -7,6 +7,7 @@ let lastSentMapSeq = -1
 let transferringMap = false
 let transferStartedAt = 0
 let mapSlot = 0
+let mapPushTimer = null
 
 AppSideService(
   BaseSideService({
@@ -14,6 +15,10 @@ AppSideService(
       console.log('Amazfit Nav Side Service initialized')
       lastSentMapSeq = -1
       transferringMap = false
+      if (mapPushTimer) {
+        clearTimeout(mapPushTimer)
+        mapPushTimer = null
+      }
     },
 
     onRequest(req, res) {
@@ -59,11 +64,16 @@ AppSideService(
           lastSentMapSeq = -1
         }
         const now = Date.now()
-        if (transferringMap && now - transferStartedAt > 12000) {
+        if (transferringMap && now - transferStartedAt > 15000) {
           transferringMap = false
         }
-        if (serverSeq > 0 && serverSeq > lastSentMapSeq && !transferringMap) {
-          this.pushMapToWatch(serverSeq)
+        if (serverSeq > 0 && serverSeq > lastSentMapSeq && !transferringMap && !mapPushTimer) {
+          mapPushTimer = setTimeout(() => {
+            mapPushTimer = null
+            if (!transferringMap) {
+              this.pushMapToWatch(serverSeq)
+            }
+          }, 180)
         }
       } catch (err) {
         const msg = err && err.message ? err.message : String(err)
@@ -120,6 +130,10 @@ AppSideService(
 
     onDestroy() {
       transferringMap = false
+      if (mapPushTimer) {
+        clearTimeout(mapPushTimer)
+        mapPushTimer = null
+      }
     }
   })
 )
