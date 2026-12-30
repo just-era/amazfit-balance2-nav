@@ -32,34 +32,39 @@ function gradeColorStr(code) {
 
 export default {
   data: {
-    isRect: false,
-    scrW: '466px',
-    scrH: '466px',
-    topH: '112px',
-    topPadX: '64px',
-    topPadTop: '14px',
-    topRowW: '338px',
-    topTextW: '268px',
-    barMaxW: '220px',
+    isRect: true,
+    scrW: '408px',
+    scrH: '480px',
+    topPillLeft: '18px',
+    topPillTop: '16px',
+    topPillW: '372px',
+    topPillH: '86px',
+    topRadius: '26px',
+    topRowW: '348px',
+    topTextW: '286px',
+    barMaxW: '320px',
     turnBarW: '24px',
-    speedLeft: '16px',
-    trailTop: '126px',
-    trailRightLeft: '326px',
-    midY: '204px',
-    zoomLeft: '404px',
-    zoomTop: '234px',
-    botH: '104px',
-    botTop: '362px',
-    botDividerTop: '360px',
-    botPadX: '54px',
-    botInnerW: '358px',
-    metricW: '116px',
+    speedLeft: '12px',
+    trailTop: '112px',
+    compassLeft: '350px',
+    compassTop: '112px',
+    midY: '214px',
+    zoomLeft: '350px',
+    zoomTop: '191px',
+    botPillLeft: '18px',
+    botPillTop: '394px',
+    botPillW: '372px',
+    botPillH: '70px',
+    botRadius: '24px',
+    botInnerW: '348px',
+    metricW: '112px',
     hasMap: false,
     mapSrc: '',
     distTurn: 'Siap',
+    distColor: '#FFFFFF',
     streetName: 'Buka app Android',
     etaText: '-- mnt',
-    totalDistText: '-- km',
+    totalDistText: '--',
     arrivalClock: '--:--',
     speedText: '0 km/j',
     statusText: 'Menghubungkan...',
@@ -67,10 +72,10 @@ export default {
     speedLimit: 0,
     speedLimitText: '',
     overspeed: false,
-    dividerColor: '#1E344D',
+    dividerColor: '#38506E',
     speedSignBg: '#FFFFFF',
     speedSignText: '#0B0F14',
-    speedColor: '#FFC107',
+    speedColor: '#00E5FF',
     showTrailHud: false,
     paceLabel: '',
     hasWaypoint: false,
@@ -83,8 +88,8 @@ export default {
     elevAheadText: '',
     isSleeping: false,
     northUpLocked: false,
-    compassBtnText: 'N↑',
-    compassBorderColor: '#00E5FF',
+    compassBtnText: 'N',
+    compassBorderColor: '#38506E',
     compassTextColor: '#FFFFFF',
     zoom: 16,
     lastManeuver: '',
@@ -98,50 +103,61 @@ export default {
   preferRoadFooter: false,
   autoScreenOff: true,
   lastWakeMs: 0,
-  barMaxWNum: 220,
-  botInnerWNum: 358,
+  barMaxWNum: 320,
+  botInnerWNum: 348,
   lastElevBins: [],
 
   applyScreenGeometry(w, h, isCircle) {
-    const sw = (w && w >= 240) ? Math.round(w) : 466
-    const sh = (h && h >= 240) ? Math.round(h) : 466
+    const sw = (w && w >= 240) ? Math.round(w) : 408
+    const sh = (h && h >= 240) ? Math.round(h) : 480
     const rect = !isCircle && (sw !== sh)
     this.isRect = rect
     this.scrW = sw + 'px'
     this.scrH = sh + 'px'
 
-    const topH = rect ? 104 : 112
-    const topPadX = rect ? 14 : Math.round(sw * 0.14)
-    const topPadTop = rect ? 6 : 14
-    const topRowW = Math.max(180, sw - topPadX * 2)
-    const topTextW = Math.max(120, topRowW - 62)
-    const barMaxW = rect ? sw - 60 : Math.round(sw * 0.48)
+    // Opsi B Floating Glass Pills — safe squircle margins on Watch Fit 5 (rect) & centered pills on GT (round)
+    const topPillW = rect ? (sw - 36) : Math.round(sw * 0.56)
+    const topPillH = 86
+    const topPillLeft = Math.round((sw - topPillW) / 2)
+    const topPillTop = rect ? 16 : 24
+    const topRadius = rect ? 26 : 30
+    const topRowW = Math.max(170, topPillW - 24)
+    const topTextW = Math.max(106, topRowW - 60)
+    const barMaxW = Math.max(120, topPillW - 52)
 
-    const botH = rect ? 96 : 104
-    const botTop = sh - botH
-    const botPadX = rect ? 12 : Math.round(sw * 0.12)
-    const botInnerW = Math.max(180, sw - botPadX * 2)
+    const botPillW = rect ? (sw - 36) : Math.round(sw * 0.58)
+    const botPillH = 70
+    const botPillLeft = Math.round((sw - botPillW) / 2)
+    const botPillTop = sh - botPillH - (rect ? 16 : 24)
+    const botRadius = rect ? 24 : 28
+    const botInnerW = Math.max(170, botPillW - 24)
     const metricW = Math.floor(botInnerW / 3)
-    const midCenter = topH + Math.floor((botTop - topH) / 2)
+    const midCenter = Math.round(sh / 2)
 
     this.barMaxWNum = barMaxW
     this.botInnerWNum = botInnerW
-    this.topH = topH + 'px'
-    this.topPadX = topPadX + 'px'
-    this.topPadTop = topPadTop + 'px'
+    this.topPillLeft = topPillLeft + 'px'
+    this.topPillTop = topPillTop + 'px'
+    this.topPillW = topPillW + 'px'
+    this.topPillH = topPillH + 'px'
+    this.topRadius = topRadius + 'px'
     this.topRowW = topRowW + 'px'
     this.topTextW = topTextW + 'px'
     this.barMaxW = barMaxW + 'px'
-    this.speedLeft = (rect ? 10 : 22) + 'px'
-    this.trailTop = (topH + 10) + 'px'
-    this.trailRightLeft = (sw - 120 - (rect ? 10 : 22)) + 'px'
-    this.midY = (midCenter - 28) + 'px'
-    this.zoomLeft = (sw - 48 - (rect ? 8 : 14)) + 'px'
-    this.zoomTop = (botTop - 114) + 'px'
-    this.botH = botH + 'px'
-    this.botTop = botTop + 'px'
-    this.botDividerTop = (botTop - 2) + 'px'
-    this.botPadX = botPadX + 'px'
+
+    this.speedLeft = (rect ? 12 : 18) + 'px'
+    this.trailTop = (topPillTop + topPillH + 10) + 'px'
+    this.compassLeft = (sw - 44 - (rect ? 14 : 62)) + 'px'
+    this.compassTop = (topPillTop + topPillH + 10) + 'px'
+    this.midY = (midCenter - 26) + 'px'
+    this.zoomLeft = (sw - 46 - (rect ? 12 : 18)) + 'px'
+    this.zoomTop = (midCenter - 49) + 'px'
+
+    this.botPillLeft = botPillLeft + 'px'
+    this.botPillTop = botPillTop + 'px'
+    this.botPillW = botPillW + 'px'
+    this.botPillH = botPillH + 'px'
+    this.botRadius = botRadius + 'px'
     this.botInnerW = botInnerW + 'px'
     this.metricW = metricW + 'px'
   },
@@ -153,7 +169,7 @@ export default {
         success: (info) => {
           if (info) {
             const isCircle = info.screenShape === 'circle'
-            this.applyScreenGeometry(info.windowWidth || 466, info.windowHeight || 466, isCircle)
+            this.applyScreenGeometry(info.windowWidth || 408, info.windowHeight || 480, isCircle)
           }
         }
       })
@@ -298,8 +314,8 @@ export default {
     this.autoScreenOff = nav.autoScreenOff !== false
     const locked = Boolean(nav.northUp)
     this.northUpLocked = locked
-    this.compassBtnText = locked ? '🔒N' : 'N↑'
-    this.compassBorderColor = locked ? '#FFD60A' : '#00E5FF'
+    this.compassBtnText = locked ? 'N*' : 'N'
+    this.compassBorderColor = locked ? '#FFD60A' : '#38506E'
     this.compassTextColor = locked ? '#FFD60A' : '#FFFFFF'
     const isTrail = Boolean(nav.trailMode)
     const isHeadingBack = Boolean(nav.headingBack)
@@ -309,10 +325,10 @@ export default {
     this.hasSpeedLimit = limit > 0
     this.speedLimitText = limit > 0 ? String(limit) : ''
     this.overspeed = over
-    this.dividerColor = over ? '#FF3B30' : '#1E344D'
+    this.dividerColor = over ? '#FF3B30' : '#38506E'
     this.speedSignBg = over ? '#FFEBEE' : '#FFFFFF'
     this.speedSignText = over ? '#D50000' : '#0B0F14'
-    this.speedColor = over ? '#FF3B30' : '#FFC107'
+    this.speedColor = over ? '#FF3B30' : '#00E5FF'
     if (typeof nav.zoom === 'number' && nav.zoom >= 14 && nav.zoom <= 18) {
       this.zoom = nav.zoom
     }
@@ -331,10 +347,12 @@ export default {
       this.showElevGraph = false
       this.showRoadFooter = true
       this.distTurn = 'Siap'
+      this.distColor = '#FFFFFF'
       this.streetName = 'Pilih tujuan / GPX di HP'
       this.turnBarW = '10px'
       this.etaText = '--'
       this.totalDistText = '--'
+      this.arrivalClock = '--:--'
       this.speedText = Math.round(nav.speedKmh || 0) + ' km/j'
       this.statusText = (nav.vehicle || 'Motor') + ' • Terhubung'
       if (this.lastManeuver !== 'idle') {
@@ -368,6 +386,7 @@ export default {
     const isHbBanner = isHeadingBack && nav.nextStreet === 'Heading back'
     if (isOffRoute) {
       this.distTurn = 'Keluar Jalur'
+      this.distColor = '#FF3B30'
       this.streetName = 'Kembali ' + (nav.offRouteDist || 0) + ' m ke rute'
       this.dividerColor = '#FF3B30'
       if (now - this.lastOverspeedVibMs > 15000) {
@@ -375,7 +394,8 @@ export default {
         this.vibrateDouble()
       }
     } else {
-      this.distTurn = isHbBanner ? 'Heading back' : formatDistance(nav.distanceToTurn)
+      this.distColor = '#FFFFFF'
+      this.distTurn = isHbBanner ? 'Balik Start' : formatDistance(nav.distanceToTurn)
       this.streetName = isHbBanner ? 'Kembali ke Start' : (nav.nextStreet || nav.streetName || 'Ikuti rute')
     }
     const pct = Math.max(5, Math.min(100, nav.turnProgress || 20))
@@ -385,12 +405,12 @@ export default {
     this.totalDistText = formatDistance(nav.totalDistance)
     this.arrivalClock = nav.arrivalTime || this.etaText
     this.speedText = Math.round(nav.speedKmh || 0) + ' km/j'
-    this.statusText = (nav.vehicle || 'Nav') + (nav.arrivalTime ? ' • Tiba ' + nav.arrivalTime : ' • Aktif')
+    this.statusText = (nav.vehicle || 'Nav') + ' • ' + this.etaText
 
     // Trail / Cycling HUD
     this.showTrailHud = isTrail
     if (isTrail) {
-      this.paceLabel = isBike ? ('🚴 ' + Math.round(nav.speedKmh || 0) + ' km/j') : ('⚡ ' + (nav.paceText || '--:--'))
+      this.paceLabel = isBike ? (Math.round(nav.speedKmh || 0) + ' km/j') : (nav.paceText || '--:--')
       const wpName = nav.nextWpName || ''
       this.hasWaypoint = wpName.length > 0
       this.wpName = wpName
@@ -424,16 +444,16 @@ export default {
       const ctx = el.getContext('2d')
       if (!ctx) return
 
-      const w = this.botInnerWNum || 358
-      const h = 88
-      ctx.fillStyle = '#05090F'
+      const w = this.botInnerWNum || 348
+      const h = 56
+      ctx.fillStyle = '#0A1322'
       ctx.fillRect(0, 0, w, h)
       if (!bins || bins.length < 4) return
 
       const count = Math.floor(bins.length / 2)
       const padX = 10
       const colW = Math.max(2, Math.floor((w - padX * 2) / count))
-      const maxBarH = h - 12
+      const maxBarH = h - 10
 
       for (let i = 0; i < count; i++) {
         const hPct = Math.max(8, Math.min(100, bins[i * 2] || 15))
@@ -445,16 +465,16 @@ export default {
 
       // White current position pin
       const firstPct = Math.max(8, Math.min(100, bins[0] || 20))
-      const pinTop = Math.max(6, h - Math.round((firstPct / 100) * maxBarH) - 14)
+      const pinTop = Math.max(4, h - Math.round((firstPct / 100) * maxBarH) - 10)
       ctx.strokeStyle = '#FFFFFF'
-      ctx.lineWidth = 3
+      ctx.lineWidth = 2
       ctx.beginPath()
       ctx.moveTo(padX + 2, pinTop)
       ctx.lineTo(padX + 2, h)
       ctx.stroke()
       ctx.fillStyle = '#FFFFFF'
       ctx.beginPath()
-      ctx.arc(padX + 2, pinTop, 4, 0, Math.PI * 2)
+      ctx.arc(padX + 2, pinTop, 3, 0, Math.PI * 2)
       ctx.fill()
     } catch (e) {}
   },
@@ -496,10 +516,10 @@ export default {
     this.lastWakeMs = Date.now()
     const next = !this.northUpLocked
     this.northUpLocked = next
-    this.compassBtnText = next ? '🔒N' : 'N↑'
-    this.compassBorderColor = next ? '#FFD60A' : '#00E5FF'
+    this.compassBtnText = next ? 'N*' : 'N'
+    this.compassBorderColor = next ? '#FFD60A' : '#38506E'
     this.compassTextColor = next ? '#FFD60A' : '#FFFFFF'
-    this.statusText = next ? 'Kunci Utara (North-Up)' : 'Kompas (Heading-Up)'
+    this.statusText = next ? 'Kunci Utara' : 'Kompas Aktif'
     this.vibrateShort()
     if (!this.p2pClient) return
     try {
@@ -553,8 +573,8 @@ export default {
       const ctx = el.getContext('2d')
       if (!ctx) return
 
-      ctx.fillStyle = '#05090F'
-      ctx.fillRect(0, 0, 52, 52)
+      ctx.fillStyle = '#0A1322'
+      ctx.fillRect(0, 0, 50, 50)
       const col = isTrail ? '#FFFFFF' : '#00FF88'
       ctx.strokeStyle = col
       ctx.fillStyle = col
